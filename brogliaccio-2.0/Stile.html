@@ -321,4 +321,15 @@ dialog form { display: block; }
   .tessere { grid-template-columns: 1fr 1fr; gap: 8px; }
   .tessera { padding: 12px; }
 }
+/* ---- 2.0: stampe pronte ---- */
+.doc-stampa { background: #fff; border: 1px solid var(--bordo); border-radius: 10px; padding: 18px; overflow-x: auto; }
+@media print {
+  body.stampa-doc main > *:not(.doc-stampa) { display: none !important; }
+  body.stampa-doc .doc-stampa { border: none; padding: 0; overflow: visible; }
+  .doc-stampa h2, .doc-stampa h3 { display: block !important; }
+  .no-stampa { display: none !important; }
+  @page orizzA4 { size: A4 landscape; margin: 8mm; }
+  body.stampa-largo main { page: orizzA4; }
+}
+@media (max-width: 760px) { .doc-stampa { padding: 8px; } .doc-stampa .doc { font-size: 10px; } }
 </style>

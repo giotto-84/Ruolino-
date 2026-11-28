@@ -306,16 +306,18 @@ function instrada() {
   var gruppo = GRUPPI_MENU[p[0]] || p[0];
   var pag = document.getElementById('pagina-attuale'); if (pag) pag.textContent = TITOLI_PAGINA[p[0]] || '';
   document.querySelectorAll('#menu a').forEach(function (a) { a.classList.toggle('attivo', a.dataset.r === gruppo); });
-  document.body.classList.toggle('largo', ['ruolino', 'scadenze', 'licenze', 'servizi'].indexOf(p[0]) >= 0);
+  document.body.classList.toggle('largo', ['ruolino', 'scadenze', 'licenze', 'servizi', 'fineanno'].indexOf(p[0]) >= 0);
+  document.body.classList.toggle('stampa-doc', p[0] === 'stampe');
+  if (p[0] !== 'stampe') document.body.classList.remove('stampa-largo');
   var viste = { situazione: vistaSituazione, ruolino: vistaRuolino, militari: vistaMilitari, militare: vistaMilitare,
-    licenze: vistaLicenze, servizi: vistaServizi, scadenze: vistaScadenze, config: vistaConfig, impostazioni: vistaImpostazioni, importa: vistaImporta, utenti: vistaUtenti, registro: vistaRegistro };
+    licenze: vistaLicenze, servizi: vistaServizi, scadenze: vistaScadenze, config: vistaConfig, impostazioni: vistaImpostazioni, fineanno: vistaFineAnno, stampe: vistaStampe, importa: vistaImporta, utenti: vistaUtenti, registro: vistaRegistro };
   (viste[p[0]] || vistaSituazione).apply(null, p.slice(1));
 }
 function ricarica() { instrada(); }
 
 // ---------------------------------------------------------------- menu corto e ricerca veloce
-var GRUPPI_MENU = { servizi: 'licenze', militare: 'militari', config: 'impostazioni', importa: 'impostazioni', utenti: 'impostazioni', registro: 'impostazioni' };
-var TITOLI_PAGINA = { situazione: 'Dati della forza', ruolino: 'Brogliaccio', militari: 'Elenco personale', militare: 'Scheda', licenze: 'Licenze', servizi: 'Servizi', scadenze: 'Scadenze',
+var GRUPPI_MENU = { servizi: 'licenze', fineanno: 'licenze', stampe: 'licenze', militare: 'militari', config: 'impostazioni', importa: 'impostazioni', utenti: 'impostazioni', registro: 'impostazioni' };
+var TITOLI_PAGINA = { situazione: 'Dati della forza', ruolino: 'Brogliaccio', militari: 'Elenco personale', militare: 'Scheda', licenze: 'Licenze', servizi: 'Servizi', fineanno: 'Fine anno', stampe: 'Stampe', scadenze: 'Scadenze',
   impostazioni: 'Altro', config: 'Configurazione', importa: 'Importa Excel', utenti: 'Utenti', registro: 'Registro' };
 
 function vistaImpostazioni() {
@@ -1083,6 +1085,93 @@ function htmlMeseMilitare(m, r) {
   return h + '</div></section>';
 }
 
+// ---------------------------------------------------------------- licenze a fine anno
+function codicePerContatore(nome) {
+  var pref = { 'Licenza ordinaria': 'LIC ORD', "Festivita' soppresse": 'LIC FEST', 'Ore di recupero': 'RC' }[nome];
+  if (pref && CFG.codiciMap[pref] && si(CFG.codiciMap[pref].attivo)) return pref;
+  var k = CFG.codiciAttivi.filter(function (x) { return x.contatore === nome; })[0];
+  return k ? k.codice : '';
+}
+
+function vistaFineAnno(anno, contatore) {
+  var o = oggi();
+  anno = Number(anno) || Number(o.slice(0, 4));
+  var tutti = sessionStorage.getItem('fineTutti') === '1';
+  leggiDati('fineAnno', { anno: anno, oggi: o }, function (r) {
+    var conts = r.contatori;
+    contatore = decodeURIComponent(contatore || '') || (conts.filter(function (c) { return c.nome === 'Licenza ordinaria'; })[0] || conts[0] || {}).nome;
+    var cont = conts.filter(function (c) { return c.nome === contatore; })[0] || conts[0];
+    if (!cont) { main(schedeLicenze('fineanno') + '<p class="vuoto">Nessun contatore attivo.</p>'); return; }
+    var unita = cont.unita === 'ORE' ? 'ore' : 'giorni', mod = puo('Operatore'), cod = codicePerContatore(cont.nome);
+    var vai = function (a, c) { return '#fineanno/' + a + '/' + encodeURIComponent(c); };
+    var righe = r.militari.map(function (m) { return { m: m, v: r.valori[m.id + '|' + cont.nome] || { prec: 0, anno: 0, totale: 0 } }; })
+      .filter(function (x) { return tutti || x.v.totale !== 0; })
+      .sort(function (a, b) { return b.v.totale - a.v.totale; });
+    var daGodere = righe.filter(function (x) { return x.v.totale > 0; });
+    var somma = daGodere.reduce(function (s, x) { return s + x.v.totale; }, 0);
+    var oltre = cont.unita !== 'ORE' ? daGodere.filter(function (x) { return x.v.totale > r.lavorativi; }).length : 0;
+    var h = schedeLicenze('fineanno')
+      + '<div class="intestazione"><h1>Fine anno ' + anno + ': ' + esc(cont.nome) + '</h1><div class="naviga">'
+      + '<a class="bottone" href="' + vai(anno - 1, cont.nome) + '">&larr; ' + (anno - 1) + '</a><a class="bottone" href="' + vai(anno + 1, cont.nome) + '">' + (anno + 1) + ' &rarr;</a>'
+      + '<select onchange="location.hash=this.value">' + opzioni(conts.map(function (c) { return [vai(anno, c.nome), c.nome]; }), vai(anno, cont.nome)) + '</select>'
+      + '<label class="check"><input type="checkbox"' + (tutti ? ' checked' : '') + ' onchange="sessionStorage.setItem(\'fineTutti\',this.checked?\'1\':\'0\');ricarica()"> mostra anche chi e\' a zero</label>'
+      + '<button class="bottone solo-pc" onclick="window.print()">Stampa</button></div></div>'
+      + '<div class="riepilogo">'
+      + '<div class="numero blu"><span>' + daGodere.length + '</span>militari con ' + unita + ' da godere</div>'
+      + '<div class="numero giallo"><span>' + num(somma) + '</span>' + unita + ' da godere in totale</div>'
+      + (cont.unita !== 'ORE' ? '<div class="numero verde"><span>' + r.lavorativi + '</span>giorni lavorativi rimasti nel ' + anno + '</div>' : '')
+      + (oltre ? '<div class="numero rosso"><span>' + oltre + '</span>hanno piu\' giorni da godere che giorni lavorativi rimasti</div>' : '')
+      + '</div>'
+      + '<p class="aiuto"><strong>Da godere</strong> = residuo degli anni precedenti + residuo del ' + anno + ' (spettanza meno quanto gia\' inserito nel brogliaccio, anche nei giorni futuri: quello che e\' gia\' pianificato non compare qui). '
+      + 'Il residuo non va riportato a mano: dal 1 gennaio lo trovi nel <a href="#licenze/riepilogo/' + encodeURIComponent(cont.nome) + '">riepilogo anni</a>, nel residuo totale.</p>'
+      + '<table class="tabella"><tr><th>Militare</th><th>Anni precedenti</th><th>' + anno + '</th><th>Da godere</th>' + (mod && cod ? '<th class="no-stampa"></th>' : '') + '</tr>'
+      + (righe.map(function (x) {
+        var v = x.v, cls = v.totale < 0 ? 'negativo' : (cont.unita !== 'ORE' && v.totale > r.lavorativi ? 'st-scaduta' : '');
+        return '<tr class="' + cls + '"><td><a href="#militare/' + esc(x.m.id) + '">' + esc(x.m.nome) + '</a>' + (x.m.stato === 'EXT' ? ' <small>(extra)</small>' : '') + '</td>'
+          + '<td>' + num(v.prec) + '</td><td>' + num(v.anno) + '</td><td><strong>' + num(v.totale) + '</strong></td>'
+          + (mod && cod ? '<td class="no-stampa">' + (v.totale > 0 ? '<button class="link" onclick="dialogoPeriodo(' + J(x.m.id) + ',{codice:' + J(cod) + ',titolo:' + J('Pianifica ' + cod) + ',restaQui:true})">pianifica</button>' : '') + '</td>' : '') + '</tr>';
+      }).join('') || '<tr><td colspan="5" class="vuoto">Nessuno ha ' + unita + ' da godere. </td></tr>') + '</table>';
+    main(h);
+  });
+}
+
+// ---------------------------------------------------------------- stampe pronte
+var STAMPE = { servizi: 'Ordine dei servizi della settimana', mese: 'Riepilogo mensile per il comandante' };
+
+function vistaStampe(tipo, p1, p2) {
+  var o = oggi();
+  tipo = STAMPE[tipo] ? tipo : 'servizi';
+  var dati = tipo === 'servizi' ? { tipo: tipo, data: /^\d{4}-\d{2}-\d{2}$/.test(p1 || '') ? p1 : o }
+    : { tipo: tipo, anno: Number(p1) || Number(o.slice(0, 4)), mese: Number(p2) || Number(o.slice(5, 7)) };
+  var scelta;
+  if (tipo === 'servizi') {
+    var lun = piuGiorni(dati.data, -((giornoSett(dati.data) + 6) % 7));
+    scelta = '<a class="bottone" href="#stampe/servizi/' + piuGiorni(lun, -7) + '">&larr;</a>'
+      + '<input type="date" value="' + dati.data + '" onchange="if(this.value)location.hash=\'stampe/servizi/\'+this.value">'
+      + '<a class="bottone" href="#stampe/servizi/' + piuGiorni(lun, 7) + '">&rarr;</a>';
+  } else {
+    var prec = dati.mese === 1 ? [dati.anno - 1, 12] : [dati.anno, dati.mese - 1], succ = dati.mese === 12 ? [dati.anno + 1, 1] : [dati.anno, dati.mese + 1];
+    scelta = '<a class="bottone" href="#stampe/mese/' + prec[0] + '/' + prec[1] + '">&larr;</a><strong>' + MESI[dati.mese] + ' ' + dati.anno + '</strong>'
+      + '<a class="bottone" href="#stampe/mese/' + succ[0] + '/' + succ[1] + '">&rarr;</a>';
+  }
+  document.body.classList.toggle('stampa-largo', tipo === 'servizi');
+  leggiDati('stampa', dati, function (r) {
+    main(schedeLicenze('stampe')
+      + '<div class="intestazione no-stampa"><h1>Stampe</h1><div class="naviga">'
+      + '<select onchange="location.hash=\'stampe/\'+this.value">' + opzioni(Object.keys(STAMPE).map(function (k) { return [k, STAMPE[k]]; }), tipo) + '</select>'
+      + scelta + '<button class="bottone" onclick="window.print()">Stampa</button>'
+      + (puo('Operatore') ? '<button class="bottone primario" onclick="salvaPdf(' + J(dati) + ')">Salva PDF su Drive</button>' : '') + '</div></div>'
+      + '<div class="doc-stampa">' + r.html + '</div>');
+  });
+}
+
+function salvaPdf(dati) {
+  api('stampaPdf', dati).then(function (f) {
+    scaricaFile(f.nome, f.mime, f.base64);
+    avviso('Salvato su Drive in Esportazioni: ' + f.nome);
+  });
+}
+
 // ---------------------------------------------------------------- licenze
 function dialogoSpettanza(mId, contatore, anno, valore) {
   apriDialogo(modulo('Spettanza ' + contatore + ' ' + anno, [
@@ -1114,7 +1203,9 @@ var LIC = null; // stato della pagina licenze
 function schedeLicenze(attiva) {
   return '<div class="schede"><a class="' + (attiva === 'anno' ? 'attiva' : '') + '" href="#licenze">Licenze dell\'anno</a>'
     + '<a class="' + (attiva === 'riepilogo' ? 'attiva' : '') + '" href="#licenze/riepilogo">Licenze: riepilogo anni</a>'
-    + '<a class="' + (attiva === 'servizi' ? 'attiva' : '') + '" href="#servizi">Servizi</a></div>';
+    + '<a class="' + (attiva === 'servizi' ? 'attiva' : '') + '" href="#servizi">Servizi</a>'
+    + '<a class="' + (attiva === 'fineanno' ? 'attiva' : '') + '" href="#fineanno">Fine anno</a>'
+    + '<a class="' + (attiva === 'stampe' ? 'attiva' : '') + '" href="#stampe">Stampe</a></div>';
 }
 
 function vistaLicenze(anno, contatore) {

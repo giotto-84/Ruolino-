@@ -11,6 +11,15 @@
 > 8. **Ricerca veloce.** In alto (sul telefono con la 🔍) scrivi parte del cognome, nome, incarico o impiego e tocchi il risultato per aprire la scheda. Invio apre il primo.
 > 9. **Colori per famiglia.** In *Configurazione → Codici e colori → 🎨 Colori per famiglia* compare l'anteprima: assenze nei rossi, servizi nei gialli, fuori sede nei verdi, attività nei blu, il resto nei grigi. La famiglia è la *categoria* del codice. Puoi togliere la spunta alle famiglie di cui vuoi tenere i colori attuali; nulla cambia finché non premi *Applica*. Nel brogliaccio anche la legenda e il menu *Altro…* sono divisi per famiglia.
 > 12. **Salvataggi raggruppati.** Con i pulsanti dei codici, i tocchi fatti in rapida successione partono insieme in un unico salvataggio (per esempio 5 caselle = 1 sola richiesta a Google). Se una casella non è accettata, come una GUARDIA B di lunedì, torna com'era e compare l'avviso; le altre restano salvate.
+> 16. **Licenze a fine anno** (*Statistiche → Fine anno*). Per ogni contatore mostra chi ha ancora giorni o ore da godere: il residuo degli anni precedenti più quello dell'anno, ordinati dal più alto.
+>     - In alto: quanti militari hanno ancora giorni, il totale da godere, i giorni lavorativi rimasti nell'anno e chi ha più giorni da godere che giorni lavorativi rimasti (in rosso).
+>     - Quello che è già inserito nel brogliaccio, anche nei giorni futuri, non compare: è già pianificato.
+>     - *pianifica* apre l'inserimento del periodo con il codice giusto, per esempio LIC ORD.
+>     - Il residuo non va riportato a mano: dal 1° gennaio è nel *Riepilogo anni*, nel residuo totale.
+> 17. **Stampe pronte** (*Statistiche → Stampe*):
+>     - **Ordine dei servizi della settimana** (da lunedì a domenica): chi è di guardia, Udp e Gdg ogni giorno, gli smonti, chi è fuori sede e chi è assente. Si stampa su A4 orizzontale.
+>     - **Riepilogo mensile per il comandante**: la forza a inizio e fine mese, chi è entrato e chi è uscito, e per ogni militare servizi, giorni fuori sede, giorni di assenza e smonti, con il dettaglio dei periodi (es. *LIC ORD 3-10*). Poi la situazione giorno per giorno e il totale dei giorni per codice.
+>     - **Stampa** usa la stampante del computer (o *Salva come PDF* del browser). **Salva PDF su Drive** crea il PDF nella cartella *Esportazioni* e lo scarica.
 > 7. **Scheda militare.** Toccando un nome si apre la scheda, con le azioni rapide *Metti in licenza*, *Registra PEFO*, *Inserisci periodo*, *Congedo*, *Vedi il suo mese* e *Chiama*. La scheda mostra anche il calendario del mese in corso e i servizi dell'anno.
 >
 > **Installare la copia:** apri il Foglio `Brogliaccio 2.0 - dati` → *Estensioni → Apps Script* e sostituisci i file con quelli di questa cartella.

@@ -100,6 +100,7 @@ var ORARIO_INIZIALE = { ore_lun: 8, ore_mar: 8, ore_mer: 8, ore_gio: 8, ore_ven:
 function setup() {
   var ss = SpreadsheetApp.getActiveSpreadsheet() || db_();
   soloProprietario_();
+  _db = ss;
   var props = PropertiesService.getScriptProperties();
   props.setProperty('DB_ID', ss.getId());
   _db = ss;
@@ -135,6 +136,9 @@ function setup() {
         anno_solare: t[0] === 'PEFO' ? 'SI' : 'NO' };
     }));
   }
+
+  // Foglio originale: tiene le sue cartelle. Copia di un altro Foglio: cartelle proprie, mai quelle dell'originale
+  controllaIstanza_();
 
   // Cartelle su Drive, accanto al Foglio
   var imp = impostazioni_();

@@ -155,11 +155,49 @@ function migrazioni_() {
     });
     salvaImpostazioni_({ migr_rcfest: 'SI' });
   }
+  // Copia del programma: cartelle e impostazioni proprie, mai quelle dell'originale
+  if (imp.istanza !== db_().getId() && (Session.getEffectiveUser().getEmail() || '').toLowerCase() === proprietario_()) {
+    controllaIstanza_();
+  }
   // Passaggio alla versione privata: solo quando la web app gira come proprietario
   if (imp.migr_privato !== 'SI' && (Session.getEffectiveUser().getEmail() || '').toLowerCase() === proprietario_()) {
     rendiPrivato_();
     salvaImpostazioni_({ migr_privato: 'SI' });
   }
+}
+
+/**
+ * Riconosce se il Foglio e' quello originale o una copia (fatta con "Crea una copia" su Drive).
+ * - originale (o installazione nuova): segna il Foglio come "istanza" e tiene le sue cartelle;
+ * - copia: le impostazioni o le proprieta' dello script puntano a un altro Foglio, quindi crea cartelle proprie.
+ */
+function controllaIstanza_() {
+  var imp = impostazioni_(), id = db_().getId(), props = PropertiesService.getScriptProperties();
+  if (imp.istanza === id) return;
+  var dbId = props.getProperty('DB_ID');
+  if (!imp.istanza && (!dbId || dbId === id)) {
+    if (!dbId) props.setProperty('DB_ID', id);
+    salvaImpostazioni_({ istanza: id });
+    return;
+  }
+  nuovaIstanza_();
+}
+
+/**
+ * Il Foglio e' una copia di un altro: crea cartelle proprie accanto al Foglio,
+ * cosi' allegati, esportazioni e backup non finiscono nelle cartelle dell'originale.
+ */
+function nuovaIstanza_() {
+  var ss = db_(), props = PropertiesService.getScriptProperties();
+  props.setProperty('DB_ID', ss.getId());
+  props.deleteProperty('PROPRIETARIO');
+  var file = DriveApp.getFileById(ss.getId()), padri = file.getParents();
+  var padre = padri.hasNext() ? padri.next() : DriveApp.getRootFolder();
+  var radice = padre.createFolder(ss.getName().replace(/ - dati$/i, '') + ' - file');
+  var v = { cartella_id: radice.getId(), istanza: ss.getId(), migr_privato: '' };
+  ['Documenti', 'Import', 'Esportazioni', 'Backup'].forEach(function (n) { v['cartella_' + n.toLowerCase()] = radice.createFolder(n).getId(); });
+  salvaImpostazioni_(v);
+  registra_('Nuova copia del programma: cartelle proprie create in "' + radice.getName() + '"');
 }
 
 /** Toglie ogni condivisione a Foglio e cartelle e cancella le vecchie password dal Foglio. */
@@ -658,6 +696,75 @@ function cellaSalva_(d, utente) {
   return impieghiCella_(m.id, d.data);
 }
 
+/**
+ * "Annulla": rimette le caselle com'erano prima (celle = [{militare_id, data, voci: [{codice, localita, quantita, note}]}]).
+ * Gli smonti delle guardie e la perdita della forza vengono ricalcolati come per un inserimento normale.
+ */
+function celleRipristina_(d, utente) {
+  var celle = d.celle || [];
+  if (!celle.length) throw new Error('Niente da annullare');
+  celle.forEach(function (c) { verificaNonArchiviato_(c.data); militareDa_(c.militare_id); });
+  // in ordine di data: lo smonto di una guardia ripristinata non deve coprire il giorno dopo gia' ripristinato
+  celle = celle.slice().sort(function (x, y) { return String(x.data).localeCompare(String(y.data)); });
+  if (celle.length > 400) throw new Error('Troppe caselle da annullare');
+  celle.forEach(function (c) {
+    eliminaImpieghi_(function (i) { return i.militare_id === String(c.militare_id) && i.data === c.data; });
+    (c.voci || []).forEach(function (v) {
+      cellaSalva_({ militare_id: c.militare_id, data: c.data, codice: v.codice, localita: v.localita || '',
+        quantita: v.quantita === undefined ? '' : v.quantita, note: v.note || '' }, utente);
+    });
+  });
+  registra_('Annullate le ultime modifiche su ' + celle.length + ' caselle');
+  return celle.length;
+}
+
+/**
+ * Salvataggio raggruppato dell'inserimento rapido: i tocchi fatti in pochi istanti arrivano insieme.
+ * operazioni = [{militare_id, data, codice ('' = svuota la casella), localita, sostituisci}]
+ * Restituisce le caselle aggiornate (anche il giorno dopo, per gli smonti) e gli eventuali errori casella per casella.
+ */
+function celleSalva_(d, utente) {
+  var ops = d.operazioni || [];
+  if (!ops.length) return { celle: {}, errori: [] };
+  if (ops.length > 200) throw new Error('Troppe caselle in una volta');
+  var codici = mappa_(leggi_('Codici'), 'codice'), toccate = {}, errori = [], perde = false;
+  ops.forEach(function (o) {
+    var k = o.militare_id + '|' + o.data;
+    try {
+      if (!o.codice) {
+        cellaElimina_({ militare_id: o.militare_id, data: o.data });
+      } else {
+        cellaSalva_({ militare_id: o.militare_id, data: o.data, codice: o.codice, localita: o.localita || '', sostituisci: !!o.sostituisci }, utente);
+        if (codicePerdeForza_(o.codice)) perde = true;
+      }
+      toccate[k] = true;
+      toccate[o.militare_id + '|' + aggiungiGiorni_(o.data, 1)] = true; // smonto (messo o tolto)
+    } catch (e) {
+      errori.push({ k: k, errore: e && e.message ? e.message : String(e) });
+      toccate[k] = true;
+    }
+  });
+  var celle = {};
+  Object.keys(toccate).forEach(function (k) {
+    var p = k.split('|');
+    try { celle[k] = impieghiCella_(p[0], p[1]); } catch (e) { /* giorno archiviato o militare rimosso */ }
+  });
+  return { celle: celle, errori: errori, perdeForza: perde };
+}
+
+/** Colori per famiglia: colori = {codice: [sfondo, testo]} */
+function codiciColori_(d) {
+  var colori = d.colori || {}, n = 0, ok = /^#[0-9a-fA-F]{6}$/;
+  var righe = leggi_('Codici').map(function (c) {
+    var v = colori[c.codice];
+    if (v && ok.test(v[0]) && ok.test(v[1])) { c.colore_sfondo = v[0]; c.colore_testo = v[1]; n++; }
+    return c;
+  });
+  if (n) riscrivi_('Codici', righe);
+  registra_('Colori dei codici cambiati per famiglia (' + n + ' codici)');
+  return n;
+}
+
 function cellaElimina_(d) {
   verificaNonArchiviato_(d.data);
   var m = militareDa_(d.militare_id);
@@ -813,8 +920,16 @@ function militareScheda_(d) {
   scadenze.forEach(function (s) {
     s.stato = ultime[s.tipo] === s ? statoScadenza_(s.data_scadenza, tipi[s.tipo] ? tipi[s.tipo].preavviso_giorni : 30, oggi) : 'storico';
   });
+  var codici = mappa_(leggi_('Codici'), 'codice'), servizi = {};
+  impieghiPeriodo_(d.anno + '-01-01', d.anno + '-12-31').forEach(function (i) {
+    if (i.militare_id === m.id && codici[i.codice] && codici[i.codice].categoria === 'SER') servizi[i.codice] = (servizi[i.codice] || 0) + 1;
+  });
+  var mesePref = String(oggi).slice(0, 7);
   return {
     militare: m,
+    servizi: servizi,
+    mese: impieghiPeriodo_(mesePref + '-01', mesePref + '-31').filter(function (i) { return i.militare_id === m.id; })
+      .map(function (i) { return { d: i.data, c: i.codice, l: i.localita }; }),
     contatori: situazioneContatori_(m.id, d.anno),
     scadenze: scadenze,
     movimenti: leggi_('Movimenti').filter(function (x) { return x.militare_id === m.id; }),
@@ -1166,6 +1281,9 @@ var AZIONI = {
   cella: { ruolo: 'Consultazione', fn: function (d) { return impieghiCella_(d.militare_id, d.data); } },
   cellaSalva: { ruolo: 'Operatore', fn: cellaSalva_ },
   cellaElimina: { ruolo: 'Operatore', fn: cellaElimina_ },
+  celleSalva: { ruolo: 'Operatore', fn: celleSalva_ },
+  codiciColori: { ruolo: 'Amministratore', fn: codiciColori_ },
+  celleRipristina: { ruolo: 'Operatore', fn: celleRipristina_ },
   periodo: { ruolo: 'Operatore', fn: periodo_ },
   periodoElimina: { ruolo: 'Operatore', fn: periodoElimina_ },
   servizi: { ruolo: 'Consultazione', fn: servizi_ },
@@ -1180,6 +1298,9 @@ var AZIONI = {
   spettanzaSalva: { ruolo: 'Operatore', fn: spettanzaSalva_ },
   spettanzeSalva: { ruolo: 'Operatore', fn: spettanzeSalva_ },
   licenzeRiepilogo: { ruolo: 'Consultazione', fn: licenzeRiepilogo_ },
+  fineAnno: { ruolo: 'Consultazione', fn: function (d) { return fineAnno_(d); } },
+  stampa: { ruolo: 'Consultazione', fn: function (d, u) { return stampa_(d, u); } },
+  stampaPdf: { ruolo: 'Operatore', fn: function (d, u) { return stampaPdf_(d, u); } },
   movimentoSalva: { ruolo: 'Operatore', fn: movimentoSalva_ },
   movimentoElimina: { ruolo: 'Operatore', fn: movimentoElimina_ },
   scadenze: { ruolo: 'Consultazione', fn: scadenze_ },

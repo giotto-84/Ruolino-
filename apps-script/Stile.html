@@ -234,4 +234,104 @@ dialog form { display: block; }
   .login { margin: 30px auto; }
   #avvisi { left: 10px; right: 10px; bottom: 10px; max-width: none; }
 }
+/* ---- brogliaccio: barra dei codici, annulla, scheda ---- */
+.selettore-vista { display: inline-flex; border: 1px solid var(--bordo); border-radius: 8px; overflow: hidden; }
+.selettore-vista a { padding: 6px 12px; text-decoration: none; background: var(--carta); border-right: 1px solid var(--bordo); }
+.selettore-vista a:last-child { border-right: none; }
+.selettore-vista a.attiva { background: var(--primario); color: #fff; }
+.barra-codici { background: var(--carta); border: 1px solid var(--bordo); border-radius: 10px; padding: 8px; margin-bottom: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; position: sticky; top: 0; left: 0; z-index: 5; }
+.cod-btn { border: 2px solid rgba(0,0,0,.15); border-radius: 8px; padding: 8px 12px; font-weight: 700; font-size: 13px; cursor: pointer; min-height: 40px; background: #eee; }
+.cod-btn.scelto { outline: 3px solid #111; outline-offset: 1px; transform: scale(1.06); box-shadow: 0 2px 6px rgba(0,0,0,.3); }
+.cod-btn.cancella { background: #fff; color: #b00020; border-color: #e3a3ab; }
+#pn-altro { min-height: 40px; width: 130px; max-width: 100%; min-width: 0; }
+.barra-opzioni { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; flex: 1 1 100%; }
+.barra-opzioni input[type=text], .barra-opzioni #pn-loc { width: 180px; }
+.barra-codici .aiuto { flex: 1 1 100%; margin: 0; }
+.giorno-nav { display: flex; gap: 8px; align-items: center; margin: 6px 0 10px; }
+.giorno-titolo { flex: 1; text-align: center; display: flex; flex-direction: column; gap: 4px; align-items: center; }
+.giorno-titolo.festivo strong { color: #b00020; }
+.lista-br { background: var(--carta); border: 1px solid var(--bordo); border-radius: 10px; overflow: hidden; }
+.riga-br { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--bordo); cursor: pointer; min-height: 46px; user-select: none; }
+.riga-br:last-child { border-bottom: none; }
+.riga-br:active, .riga-br:hover { background: #f3f6f1; }
+.riga-br.fuori { opacity: .5; cursor: default; }
+.riga-br.in-salvataggio { opacity: .6; }
+.riga-nome { flex: 1 1 50%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.riga-codici { flex: 1 1 50%; text-align: right; }
+.riga-codici .etichetta { font-size: 13px; padding: 4px 8px; }
+.nota-riga { color: #c00; font-size: 10px; }
+.festivo-txt { color: #b00020; font-weight: 600; }
+.lista-br.pennello-attivo .riga-br { cursor: crosshair; }
+.scelta-militare { flex: 1; min-width: 0; }
+.azioni-rapide { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px; }
+.azione { display: inline-flex; align-items: center; gap: 6px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--bordo); background: var(--carta); font-size: 14px; font-weight: 600; cursor: pointer; text-decoration: none; color: inherit; }
+.azione:hover { border-color: var(--primario); }
+.mini-mese { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; max-width: 560px; }
+.mini-g { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 44px; border: 1px solid var(--bordo); border-radius: 6px; text-decoration: none; color: inherit; font-size: 11px; font-weight: 700; overflow: hidden; }
+.mini-g small { font-weight: 400; font-size: 10px; opacity: .8; }
+.mini-g span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 2px; }
+.mini-g.fest:not([style]) { background: var(--festivo); }
+.mini-g.oggi { outline: 2px solid var(--primario); }
+#barra-annulla { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: #222; color: #fff; border-radius: 12px; padding: 10px 12px 10px 16px; display: flex; gap: 14px; align-items: center; z-index: 70; box-shadow: 0 4px 16px rgba(0,0,0,.35); font-size: 14px; max-width: calc(100vw - 32px); }
+#barra-annulla[hidden] { display: none; }
+#barra-annulla button { background: #ffd54f; color: #222; border: none; border-radius: 8px; padding: 8px 14px; font-weight: 700; cursor: pointer; }
+@media print { .barra-codici, .selettore-vista, .azioni-rapide, #barra-annulla { display: none !important; } }
+@media (max-width: 760px) {
+  .solo-pc { display: none !important; }
+  .barra-codici { padding: 6px; gap: 5px; }
+  .cod-btn { padding: 8px 9px; font-size: 12px; flex: 1 1 auto; }
+  #pn-altro { flex: 1 1 30%; width: auto; }
+  .barra-codici { position: static; }
+  .cod-btn { min-height: 36px; padding: 6px 8px; }
+  .cod-btn.cancella { flex: 0 0 auto; }
+  .barra-codici .aiuto { font-size: 12px; }
+  .barra-codici:not(.attiva) .barra-opzioni, .barra-codici:not(.attiva) .aiuto { display: none; }
+  .giorno-nav + .aiuto { margin: 0 0 8px; }
+  .riquadro { overflow-x: auto; }
+  .riquadro .tabella { display: block; overflow-x: auto; }
+  .barra-opzioni #pn-loc { flex: 1; width: auto; min-width: 0; }
+  .barra-opzioni .check { font-size: 12px; }
+  .selettore-vista { flex: 1 1 100%; }
+  .selettore-vista a { flex: 1; text-align: center; padding: 8px 4px; }
+  .azione { flex: 1 1 45%; justify-content: center; }
+}
+/* ---- menu corto, ricerca, famiglie ---- */
+.tessere { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.tessera { display: flex; flex-direction: column; gap: 4px; padding: 16px; border-radius: 12px; background: var(--carta); border: 1px solid var(--bordo); text-decoration: none; color: inherit; }
+.tessera:hover { border-color: var(--primario); }
+.tessera-icona { font-size: 26px; }
+.tessera small { color: #667; }
+#cerca-rapida { position: relative; display: flex; align-items: center; }
+#cerca-q { width: 210px; padding: 7px 10px; border-radius: 8px; border: none; font-size: 14px; }
+.cerca-apri { display: none; background: none; border: none; color: #fff; font-size: 20px; padding: 6px 8px; cursor: pointer; }
+#cerca-esiti { position: absolute; top: calc(100% + 6px); right: 0; width: 340px; max-width: calc(100vw - 20px); background: var(--carta); color: var(--testo); border: 1px solid var(--bordo); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.25); z-index: 80; overflow: hidden; }
+#cerca-esiti a { display: block; padding: 10px 14px; color: inherit; text-decoration: none; border-bottom: 1px solid var(--bordo); }
+#cerca-esiti a:last-child { border-bottom: none; }
+#cerca-esiti a:hover, #cerca-esiti a.primo { background: #eef3ea; }
+#cerca-esiti a.spento { opacity: .55; }
+#cerca-esiti small { color: #667; }
+#cerca-esiti .vuoto { padding: 10px 14px; margin: 0; }
+.legenda-fam { margin-bottom: 6px; }
+@media (min-width: 761px) and (max-width: 1400px) { #cerca-q { width: 150px; } .barra { gap: 10px; } .barra nav a { padding: 12px 8px; } }
+@media (max-width: 760px) {
+  .cerca-apri { display: block; }
+  #cerca-q { display: none; }
+  body.ricerca-aperta #cerca-q { display: block; position: fixed; top: 6px; left: 8px; right: 8px; width: auto; z-index: 81; height: 36px; box-shadow: 0 2px 10px rgba(0,0,0,.3); }
+  #cerca-esiti { position: fixed; top: 50px; left: 8px; right: 8px; width: auto; max-width: none; }
+  .tessere { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .tessera { padding: 12px; }
+}
+/* ---- stampe pronte ---- */
+.doc-stampa { background: #fff; border: 1px solid var(--bordo); border-radius: 10px; padding: 18px; overflow-x: auto; }
+@media print {
+  body.stampa-doc main > *:not(.doc-stampa) { display: none !important; }
+  body.stampa-doc .doc-stampa { border: none; padding: 0; overflow: visible; }
+  .doc-stampa h2, .doc-stampa h3 { display: block !important; }
+  .no-stampa { display: none !important; }
+  @page orizzA4 { size: A4 landscape; margin: 8mm; }
+  body.stampa-largo main { page: orizzA4; }
+}
+@media (max-width: 760px) { .doc-stampa { padding: 8px; } .doc-stampa .doc { font-size: 10px; } }
+#griglia tr.evidenziata td.fisso { background: #fff3c4; font-weight: 700; }
+#griglia tr.evidenziata td { box-shadow: inset 0 2px 0 #e0a800, inset 0 -2px 0 #e0a800; }
 </style>

@@ -55,22 +55,38 @@ Si entra con **nome utente e password del Ruolino**, senza bisogno di un account
 
 ## Uso
 
-* **Ruolino**: scegli un codice in *Inserimento rapido* e clicca (o trascina) sulle caselle.
-  Senza codice scelto, il clic apre il dettaglio della casella, con località, ore e note.
-  *Esporta Excel* salva il mese su Drive, nella cartella `Esportazioni`.
-* **Scadenze**: clicca su una casella per registrare o rinnovare (↻). Nel modulo puoi **allegare un PDF o una foto**:
-  il file finisce su Drive in `Documenti` e la graffetta 📎 lo scarica.
-* **Licenze**: inserisci a mano la spettanza di ogni persona. Il goduto viene calcolato dal ruolino.
-  **RC** (recupero compensativo) scala le *Ore di recupero* secondo l'orario: lun-gio 8 ore, ven 4 ore, sabato, domenica e festivi 0.
-  L'RC del giorno dopo un servizio (guardie, Udp, Gdg) è lo smonto e non scala ore.
-  **RC FEST** (recupero festivo) vale un giorno intero di assenza e non scala ore. Il programma non permette di metterlo il giorno dopo un servizio, perché lì spetta lo smonto.
-  (modificabile in *Configurazione → Orario di lavoro*).
-* **Servizi**: quante guardie, Udp e Gdg ha fatto ognuno nel mese o nell'anno, con chi ne ha fatti di meno in verde.
+Il menu ha sei voci: **Dati della forza**, **Brogliaccio**, **Elenco personale**, **Statistiche**, **Scadenze** e **⚙ Altro**.
+In alto c'è la **ricerca veloce**: sul telefono si apre con la 🔍. Scrivi parte del cognome, del nome, dell'incarico o dell'impiego e tocca il risultato per aprire la scheda; Invio apre il primo.
+Le pagine già viste si aprono subito e si aggiornano da sole in sottofondo.
+
+* **Brogliaccio** (il mese, anche sul telefono):
+  * Tocca uno dei **pulsanti colorati** dei codici più usati, o scegli il codice da *Altro…*, poi tocca le caselle. Sul computer puoi anche trascinare. *✖ Cancella* svuota le caselle toccate.
+  * I tocchi fatti in rapida successione partono insieme in un unico salvataggio. Se una casella non viene accettata (per esempio una GUARDIA B di lunedì), torna com'era e compare un avviso.
+  * Dopo ogni modifica, per 12 secondi compare **Annulla**: rimette le caselle com'erano, compreso lo smonto delle guardie.
+  * Senza codice scelto, il tocco apre il dettaglio della casella, con località, ore e note: lì puoi aggiungere, modificare o eliminare i codici.
+  * *Periodo* inserisce o cancella un codice su più giorni e più militari. *Esporta Excel* salva il mese su Drive, nella cartella `Esportazioni`.
+* **Scheda militare**: si apre toccando un nome, ovunque nel programma. Contiene:
+  * le azioni rapide *Metti in licenza*, *Registra PEFO*, *Inserisci periodo*, *Congedo*, *Vedi il suo mese* (apre il brogliaccio con la sua riga evidenziata) e *Chiama*;
+  * il calendario del mese in corso, i servizi dell'anno, le licenze e le scadenze.
+* **Statistiche**:
+  * **Licenze dell'anno**: inserisci a mano la spettanza di ogni persona; il goduto viene calcolato dal brogliaccio. *Copia spettanze dall'anno precedente*, a gennaio, riporta le spettanze dell'anno prima, solo dove mancano.
+  * **Licenze: riepilogo anni**: residuo di ogni anno e residuo totale.
+  * **Servizi**: quante guardie, Udp e Gdg ha fatto ognuno nel mese o nell'anno, con chi ne ha fatti di meno in verde.
+  * **Fine anno**: chi ha ancora giorni o ore da godere (residuo degli anni precedenti più quello dell'anno), i giorni lavorativi rimasti, e in rosso chi ha più giorni da godere che giorni lavorativi rimasti. *pianifica* apre l'inserimento del periodo. Il residuo non va riportato a mano: dal 1° gennaio è nel residuo totale del riepilogo anni.
+  * **Stampe**:
+    * **Ordine dei servizi della settimana**: guardie, Udp, Gdg e smonti di ogni giorno, con chi è fuori sede e chi è assente;
+    * **Riepilogo mensile per il comandante**: forza, entrati e usciti; per ogni militare servizi, giorni fuori sede e di assenza con i periodi; la situazione giorno per giorno.
+
+    *Stampa* usa la stampante, mentre *Salva PDF su Drive* mette il PDF in `Esportazioni`.
+* **RC e RC FEST**:
+  * **RC** (recupero compensativo) scala le *Ore di recupero* secondo l'orario: lun-gio 8 ore, ven 4 ore, sabato, domenica e festivi 0 (modificabile in *Configurazione → Orario di lavoro*). L'RC del giorno dopo un servizio (guardie, Udp, Gdg) è lo smonto e non scala ore.
+  * **RC FEST** (recupero festivo) vale un giorno intero di assenza e non scala ore. Il programma non permette di metterlo il giorno dopo un servizio, perché lì spetta lo smonto.
+* **Scadenze**: clicca su una casella per registrare o rinnovare (↻). Nel modulo puoi **allegare un PDF o una foto**: il file finisce su Drive in `Documenti` e la graffetta 📎 lo scarica.
 * **Dati della forza → Stampa**: foglio A4 con riepilogo e situazione nominativa di tutto il personale.
-* **Licenze → Copia spettanze dall'anno precedente**: a gennaio riporta le spettanze dell'anno prima, solo dove mancano.
-* **Configurazione → Archivio anni**: sposta in un Foglio separato il brogliaccio di un anno chiuso. L'anno resta consultabile e i residui non cambiano.
+* **⚙ Altro**: Configurazione, Importa Excel, Utenti, Registro, la cartella su Drive e Cambia password. Ognuno vede solo le voci del proprio ruolo.
+  * **Configurazione**: codici con colori, tipi di scadenza, contatori, gradi, orario, *Backup ora*. In *Codici e colori → 🎨 Colori per famiglia* puoi dare a ogni categoria di codici la sua tinta: assenze nei rossi, servizi nei gialli, fuori sede nei verdi, attività nei blu. Prima di applicarli vedi l'anteprima e scegli le famiglie da ricolorare.
+  * **Archivio anni**: sposta in un Foglio separato il brogliaccio di un anno chiuso. L'anno resta consultabile e i residui non cambiano.
 * Dopo **30 minuti di inattività** l'app chiude la sessione. Assegnare una nuova password chiude le sessioni aperte di quell'utente.
-* **Configurazione**: codici con colori, tipi di scadenza, contatori, gradi, orario, *Backup ora*.
 * **Password dimenticata:** l'amministratore seleziona l'utente in *Utenti* e preme **Nuova password provvisoria**.
 
 ## Aggiornare il programma
@@ -85,5 +101,6 @@ Il link resta lo stesso.
   Se modifichi qualcosa **a mano nel Foglio**, la memoria di quella scheda si svuota da sola. Se qualcosa non torna, usa il menu del Foglio **Ruolino → Svuota memoria temporanea**.
 * **Scadenze ad anno solare** (es. PEFO): vanno fatte ogni anno e scadono il 31 dicembre dell'anno in cui sono state fatte. Si imposta per ogni tipo in *Configurazione → Tipi di scadenza*.
 * Ogni modifica viene annotata nella pagina *Registro*. Il Foglio conserva comunque la propria cronologia delle versioni.
+* **Copie del programma.** Se fai una copia del Foglio (*File → Crea una copia*), alla prima apertura il programma lo capisce e crea cartelle proprie accanto alla copia, senza mai usare quelle dell'originale.
 * Il Foglio e la cartella restano privati: **non condividerli**. Chi avesse accesso al Foglio potrebbe modificare dati e programma.
 * Per provare la logica: `node --test apps-script/test/logica.test.js`.

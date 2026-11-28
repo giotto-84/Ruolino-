@@ -27,10 +27,17 @@ var TABELLE = {
 var _db = null;
 var _cache = {};
 
+/**
+ * Il Foglio dati e' SEMPRE quello a cui e' collegato lo script. Cosi' una copia
+ * (fatta con "Crea una copia") non puo' mai leggere o scrivere nel Foglio dell'originale.
+ */
 function db_() {
   if (!_db) {
+    var attivo = null;
+    try { attivo = SpreadsheetApp.getActiveSpreadsheet(); } catch (e) { attivo = null; }
     var id = PropertiesService.getScriptProperties().getProperty('DB_ID');
-    _db = id ? SpreadsheetApp.openById(id) : SpreadsheetApp.getActiveSpreadsheet();
+    _db = attivo || (id ? SpreadsheetApp.openById(id) : null);
+    if (!_db) throw new Error('Foglio dati non trovato');
   }
   return _db;
 }

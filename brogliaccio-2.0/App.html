@@ -1134,7 +1134,7 @@ function vistaLicenze(anno, contatore) {
           + bottoneSel('lic', 'Imposta spettanza ai selezionati', 'dialogoSpettanzaMultipla')) : '')
       + '</div></div>'
       + '<p class="aiuto">' + (modifica ? 'Scrivi le spettanze nelle caselle (vuoto = nessuna spettanza) e premi <strong>Salva modifiche</strong>.'
-        : 'Spettante = valore inserito per ogni militare. Goduto = giorni del brogliaccio con codici collegati al contatore + movimenti manuali. RC e RC FEST scalano le ore secondo l\'orario di lavoro. Seleziona piu\' militari per assegnare la stessa spettanza a tutti.') + '</p>'
+        : 'Spettante = valore inserito per ogni militare. Goduto = giorni del brogliaccio con codici collegati al contatore + movimenti manuali. RC scala le ore secondo l\'orario di lavoro (RC FEST e\' un giorno di assenza e non scala ore). Seleziona piu\' militari per assegnare la stessa spettanza a tutti.') + '</p>'
       + '<div class="contenitore-griglia" style="max-height:none"><table class="tabella licenze"><tr>' + (mod && !modifica ? '<th rowspan="2">' + selTutti('lic') + '</th>' : '') + '<th rowspan="2">Militare</th>'
       + cont.map(function (c) { return '<th colspan="3">' + esc(c.nome) + ' (' + (c.unita === 'ORE' ? 'ore' : 'giorni') + ')</th>'; }).join('') + '</tr><tr>'
       + cont.map(function () { return '<th>Spett.</th><th>Goduto</th><th>Residuo</th>'; }).join('') + '</tr>'
@@ -1399,7 +1399,7 @@ function vistaConfig(tab) {
       + ['lun', 'mar', 'mer', 'gio', 'ven', 'sab', 'dom'].map(function (g) { return '<td>' + num(o[g]) + ' h</td>'; }).join('')
       + '<td>' + (si(o.festivi_zero) ? '0 h' : 'come il giorno') + '</td><td>' + (adm ? '<button class="link" onclick="dialogoOrario()">modifica</button>' : '') + '</td></tr>';
   }
-  main(h + '</table>' + (tab === 'Orario' ? '<p class="aiuto">I codici con "scala secondo orario" (RC, RC FEST) scalano dalle Ore di recupero le ore previste per quel giorno.</p>' : ''));
+  main(h + '</table>' + (tab === 'Orario' ? '<p class="aiuto">I codici con "scala secondo orario" (RC) scalano dalle Ore di recupero le ore previste per quel giorno.</p>' : ''));
 }
 
 function vistaArchivio() {

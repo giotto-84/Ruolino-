@@ -148,6 +148,13 @@ function migrazioni_() {
     }
     salvaImpostazioni_({ migr_pefo_anno: 'SI' });
   }
+  if (imp.migr_rcfest !== 'SI') {
+    // RC FEST e' un giorno di assenza: non scala le Ore di recupero
+    leggi_('Codici').forEach(function (c) {
+      if (c.codice === 'RC FEST' && (c.contatore === 'Ore di recupero' || vero_(c.scala_orario))) { c.contatore = ''; c.scala_orario = 'NO'; aggiorna_('Codici', c); }
+    });
+    salvaImpostazioni_({ migr_rcfest: 'SI' });
+  }
   // Copia del programma (Brogliaccio 2.0): cartelle e impostazioni proprie, mai quelle dell'originale
   if (imp.istanza !== db_().getId() && (Session.getEffectiveUser().getEmail() || '').toLowerCase() === proprietario_()) {
     nuovaIstanza_();

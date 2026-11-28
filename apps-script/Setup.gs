@@ -55,7 +55,7 @@ var CODICI_INIZIALI = [
   ['Udp', 'Ufficiale/Sottufficiale di picchetto (il giorno dopo RC)', 'SER', '#FFFF00', '#000000', 'SI', ''],
   ['Gdg', 'Graduato di giornata (il giorno dopo RC)', 'SER', '#FFFF00', '#000000', 'SI', ''],
   ['RC', 'Recupero compensativo', 'ASS', '#FFFF00', '#000000', 'NO', 'Ore di recupero'],
-  ['RC FEST', 'Recupero festivo', 'ASS', '#833C0B', '#FFFFFF', 'NO', 'Ore di recupero'],
+  ['RC FEST', 'Recupero festivo', 'ASS', '#833C0B', '#FFFFFF', 'NO', ''],
   ['LIC ORD', 'Licenza ordinaria', 'ASS', '#833C0B', '#FFFFFF', 'NO', 'Licenza ordinaria'],
   ['LIC FEST', "Licenza festivita' soppresse", 'ASS', '#833C0B', '#FFFFFF', 'NO', "Festivita' soppresse"],
   ['LIC CONC.', 'Licenza per concorso', 'ASS', '#9CC2E5', '#000000', 'NO', ''],

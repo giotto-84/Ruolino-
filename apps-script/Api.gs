@@ -148,6 +148,13 @@ function migrazioni_() {
     }
     salvaImpostazioni_({ migr_pefo_anno: 'SI' });
   }
+  if (imp.migr_rcfest !== 'SI') {
+    // RC FEST e' un giorno di assenza: non scala le Ore di recupero
+    leggi_('Codici').forEach(function (c) {
+      if (c.codice === 'RC FEST' && (c.contatore === 'Ore di recupero' || vero_(c.scala_orario))) { c.contatore = ''; c.scala_orario = 'NO'; aggiorna_('Codici', c); }
+    });
+    salvaImpostazioni_({ migr_rcfest: 'SI' });
+  }
   // Passaggio alla versione privata: solo quando la web app gira come proprietario
   if (imp.migr_privato !== 'SI' && (Session.getEffectiveUser().getEmail() || '').toLowerCase() === proprietario_()) {
     rendiPrivato_();

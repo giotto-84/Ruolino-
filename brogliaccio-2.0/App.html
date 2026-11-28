@@ -428,22 +428,19 @@ function vistaSituazione(data) {
 
 // ---------------------------------------------------------------- brogliaccio
 var RU = null; // stato del brogliaccio aperto
-var VISTE_BR = { giorno: 'Giorno', militare: 'Militare', mese: 'Mese' };
 var PENNELLO = { tipo: '', loc: '', sost: true }; // codice scelto nella barra dei codici
 
 function telefono() { return window.matchMedia('(max-width: 760px)').matches; }
-function rottaBr(anno, mese, modo, param) { return '#ruolino/' + anno + '/' + mese + '/' + modo + (param ? '/' + param : ''); }
+/** #ruolino/anno/mese[/id militare da evidenziare] */
+function rottaBr(anno, mese, idMil) { return '#ruolino/' + anno + '/' + mese + (idMil ? '/' + idMil : ''); }
 
-function vistaRuolino(anno, mese, modo, param) {
+function vistaRuolino(anno, mese, idMil) {
   var o = oggi().split('-');
   anno = Number(anno) || Number(o[0]); mese = Number(mese) || Number(o[1]);
-  var pref = null;
-  try { pref = sessionStorage.getItem('vistaBrogliaccio'); } catch (e) { pref = null; }
-  modo = VISTE_BR[modo] ? modo : (VISTE_BR[pref] ? pref : (telefono() ? 'giorno' : 'mese'));
-  try { sessionStorage.setItem('vistaBrogliaccio', modo); } catch (e) { /* niente */ }
+  idMil = /^(mese|giorno|militare)$/.test(idMil || '') ? '' : (idMil || ''); // vecchi collegamenti
   leggiDati('ruolino', { anno: anno, mese: mese }, function (r) {
-    var stessa = RU && RU.anno === anno && RU.mese === mese && RU.modo === modo && RU.param === (param || '');
-    RU = { anno: anno, mese: mese, giorni: r.giorni, militari: r.militari, celle: {}, archiviato: r.archiviato, modo: modo, param: param || '' };
+    var stessa = RU && RU.anno === anno && RU.mese === mese && RU.param === idMil;
+    RU = { anno: anno, mese: mese, giorni: r.giorni, militari: r.militari, celle: {}, archiviato: r.archiviato, param: idMil };
     r.impieghi.forEach(function (i) { (RU.celle[i.m + '|' + i.d] = RU.celle[i.m + '|' + i.d] || []).push(i); });
     disegnaBrogliaccio(stessa);
   });
@@ -463,25 +460,21 @@ function salvaRUinMemoria() {
 function filtroBrogliaccio() { try { return sessionStorage.getItem('filtroRuolino') || 'tutti'; } catch (e) { return 'tutti'; } }
 
 function disegnaBrogliaccio(mantieniScorrimento) {
-  var anno = RU.anno, mese = RU.mese, modo = RU.modo, filtro = filtroBrogliaccio();
+  var anno = RU.anno, mese = RU.mese, filtro = filtroBrogliaccio();
   var cont = document.querySelector('.contenitore-griglia'), sx = cont ? cont.scrollLeft : 0, sy = cont ? cont.scrollTop : 0, wy = window.scrollY;
   RU.mil = RU.militari.filter(function (m) { return filtro === 'tutti' || m.stato === filtro; });
   var prec = mese === 1 ? [anno - 1, 12] : [anno, mese - 1], succ = mese === 12 ? [anno + 1, 1] : [anno, mese + 1];
   var mod = puo('Operatore') && !RU.archiviato;
   var h = (RU.archiviato ? '<p class="avviso">Anno ' + anno + ' archiviato: il brogliaccio si puo\' solo consultare.</p>' : '')
     + '<div class="intestazione"><h1>Brogliaccio ' + MESI[mese] + ' ' + anno + '</h1><div class="naviga">'
-    + '<div class="selettore-vista">' + Object.keys(VISTE_BR).map(function (v) {
-      return '<a class="' + (v === modo ? 'attiva' : '') + '" href="' + rottaBr(anno, mese, v) + '">' + VISTE_BR[v] + '</a>'; }).join('') + '</div>'
-    + (modo !== 'giorno' ? '<a class="bottone" href="' + rottaBr(prec[0], prec[1], modo, modo === 'militare' ? RU.param : '') + '" title="Mese precedente">&larr;</a>'
-      + '<a class="bottone" href="' + rottaBr(Number(oggi().slice(0, 4)), Number(oggi().slice(5, 7)), modo, modo === 'militare' ? RU.param : '') + '">Oggi</a>'
-      + '<a class="bottone" href="' + rottaBr(succ[0], succ[1], modo, modo === 'militare' ? RU.param : '') + '" title="Mese successivo">&rarr;</a>' : '')
+    + '<a class="bottone" href="' + rottaBr(prec[0], prec[1], RU.param) + '" title="Mese precedente">&larr;</a>'
+    + '<a class="bottone" href="' + rottaBr(Number(oggi().slice(0, 4)), Number(oggi().slice(5, 7)), RU.param) + '">Oggi</a>'
+    + '<a class="bottone" href="' + rottaBr(succ[0], succ[1], RU.param) + '" title="Mese successivo">&rarr;</a>'
     + '<select onchange="try{sessionStorage.setItem(\'filtroRuolino\',this.value)}catch(e){};disegnaBrogliaccio(true)">' + opzioni([['tutti', 'Tutti'], ['EFF', 'Solo effettivi'], ['EXT', 'Solo extra']], filtro) + '</select>'
     + '<button class="bottone solo-pc" onclick="esporta(' + anno + ',' + mese + ')">Esporta Excel</button>'
     + '<button class="bottone solo-pc" onclick="window.print()">Stampa</button>'
     + (mod ? '<button class="bottone primario" onclick="dialogoPeriodo()">Periodo</button>' : '') + '</div></div>';
-  var vista = modo === 'giorno' ? htmlVistaGiorno() : modo === 'militare' ? htmlVistaMilitare() : htmlVistaMese();
-  if (vista.indexOf('<!--barra-->') < 0) vista = '<!--barra-->' + vista;
-  h += vista.replace('<!--barra-->', mod ? htmlBarraCodici() : '');
+  h += (mod ? htmlBarraCodici() : '') + htmlVistaMese();
   main(h);
   aggiornaTotali();
   collegaGriglia();
@@ -490,11 +483,17 @@ function disegnaBrogliaccio(mantieniScorrimento) {
   if (mantieniScorrimento) {
     if (cont) { cont.scrollLeft = sx; cont.scrollTop = sy; }
     window.scrollTo(0, wy);
-  } else if (modo === 'mese' && cont) {
+  } else if (cont) {
     // porta in vista il giorno di oggi
     var thOggi = document.querySelector('#griglia thead th.oggi'), c3 = document.querySelector('#griglia thead th.c3');
     var inizio = thOggi && (thOggi.previousElementSibling && !thOggi.previousElementSibling.classList.contains('c3') ? thOggi.previousElementSibling : thOggi);
     if (inizio) cont.scrollLeft = Math.max(0, inizio.offsetLeft - (c3 ? c3.offsetWidth : 0));
+  }
+  // arrivo dalla scheda di un militare: evidenzio la sua riga
+  var riga = RU.param && document.querySelector('#griglia td.cella[data-m="' + RU.param + '"]');
+  if (riga && !mantieniScorrimento) {
+    riga = riga.parentNode; riga.classList.add('evidenziata');
+    if (cont) cont.scrollTop = Math.max(0, riga.offsetTop - 80);
   }
 }
 
@@ -546,14 +545,13 @@ function evidenziaPennello() {
     : 'Scegli un codice e tocca le caselle. Senza codice scelto, il tocco apre il dettaglio della casella.';
   var bc = document.querySelector('.barra-codici'); if (bc) bc.classList.toggle('attiva', !!PENNELLO.tipo);
   var g = document.getElementById('griglia'); if (g) g.classList.toggle('pennello-attivo', !!PENNELLO.tipo);
-  document.querySelectorAll('.lista-br').forEach(function (l) { l.classList.toggle('pennello-attivo', !!PENNELLO.tipo); });
 }
 
 // ---- vista mese (griglia)
 function htmlVistaMese() {
   var oggiS = oggi(), n = 0;
   var h = '<div class="contenitore-griglia"><table class="griglia" id="griglia"><thead><tr><th class="fisso c1">N.</th><th class="fisso c2">Grado</th><th class="fisso c3">Cognome e nome</th>'
-    + RU.giorni.map(function (g) { return '<th class="' + (g.festivo ? 'festivo' : '') + (g.data === oggiS ? ' oggi' : '') + '"><a href="' + rottaBr(RU.anno, RU.mese, 'giorno', g.data) + '">' + g.sett + '<br>' + g.giorno + '</a></th>'; }).join('')
+    + RU.giorni.map(function (g) { return '<th class="' + (g.festivo ? 'festivo' : '') + (g.data === oggiS ? ' oggi' : '') + '">' + g.sett + '<br>' + g.giorno + '</th>'; }).join('')
     + '</tr></thead><tbody>';
   RU.mil.forEach(function (m) {
     h += '<tr><td class="fisso c1">' + (m.stato === 'EFF' ? ++n : '<small>EXTRA</small>') + '</td><td class="fisso c2">' + esc(m.grado) + '</td>'
@@ -568,59 +566,6 @@ function htmlVistaMese() {
       return l.length ? '<div class="legenda-fam"><strong>' + esc(CATEGORIE[f]) + ':</strong> ' + l.map(function (k) { return etichetta(k.codice) + ' ' + esc(k.descrizione); }).join(' &nbsp; ') + '</div>' : '';
     }).join('') + '</div>';
   return h;
-}
-
-// ---- vista giorno (pensata per il telefono): un militare per riga
-function giornoScelto() {
-  var p = RU.param, g = RU.giorni;
-  if (p && g.some(function (x) { return x.data === p; })) return p;
-  var o = oggi();
-  return g.some(function (x) { return x.data === o; }) ? o : g[0].data;
-}
-
-function htmlVistaGiorno() {
-  var d = giornoScelto(), info = RU.giorni.filter(function (x) { return x.data === d; })[0];
-  var ieri = piuGiorni(d, -1), domani = piuGiorni(d, 1);
-  var vai = function (s) { return rottaBr(Number(s.slice(0, 4)), Number(s.slice(5, 7)), 'giorno', s); };
-  var nomi = ['domenica', "lunedi'", "martedi'", "mercoledi'", "giovedi'", "venerdi'", 'sabato'];
-  var presenti = 0;
-  var righe = RU.mil.filter(function (m) { return inForzaIl(m, d); }).map(function (m) {
-    var lista = (RU.celle[m.id + '|' + d] || []).filter(function (i) { return i.c !== 'NOTA'; });
-    if (!(info.festivo && !lista.length) && lista.every(function (i) { return si(codice(i.c).presente_in_sede); })) presenti++;
-    return htmlRiga(m, d, nomeMil(m));
-  }).join('');
-  return '<div class="giorno-nav"><a class="bottone" href="' + vai(ieri) + '">&larr;</a>'
-    + '<div class="giorno-titolo' + (info.festivo ? ' festivo' : '') + '"><strong>' + nomi[giornoSett(d)] + ' ' + it(d) + '</strong>'
-    + '<input type="date" value="' + d + '" onchange="if(this.value) location.hash=\'' + 'ruolino/\'+Number(this.value.slice(0,4))+\'/\'+Number(this.value.slice(5,7))+\'/giorno/\'+this.value"></div>'
-    + '<a class="bottone" href="' + vai(domani) + '">&rarr;</a></div>'
-    + '<p class="aiuto">In sede: <strong>' + presenti + '</strong>' + (info.festivo ? ' (giorno festivo: conta solo chi ha un servizio o un\'attivita\')' : '') + '</p>'
-    + '<!--barra--><div class="lista-br">' + (righe || '<p class="vuoto">Nessun militare in forza.</p>') + '</div>';
-}
-
-// ---- vista militare: il mese di una persona, un giorno per riga
-function htmlVistaMilitare() {
-  var id = RU.param || (RU.mil[0] && RU.mil[0].id);
-  var m = RU.militari.filter(function (x) { return x.id === id; })[0];
-  var sceltaM = '<select class="scelta-militare" onchange="location.hash=\'' + rottaBr(RU.anno, RU.mese, 'militare').slice(1) + '/\'+this.value">'
-    + opzioni(RU.mil.map(function (x) { return [x.id, nomeMil(x)]; }), id) + '</select>';
-  if (!m) return '<p>' + sceltaM + '</p><p class="vuoto">Nessun militare.</p>';
-  var nomi = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
-  return '<div class="giorno-nav">' + sceltaM + ' <a class="bottone" href="#militare/' + esc(m.id) + '">Scheda</a></div>'
-    + '<!--barra--><div class="lista-br">' + RU.giorni.map(function (g) {
-      return htmlRiga(m, g.data, '<span class="' + (g.festivo ? 'festivo-txt' : '') + '">' + nomi[giornoSett(g.data)] + ' ' + g.giorno + '</span>');
-    }).join('') + '</div>';
-}
-
-/** Una riga delle viste Giorno e Militare (si tocca come una casella della griglia). */
-function htmlRiga(m, data, etich) {
-  var lista = RU.celle[m.id + '|' + data] || [];
-  var reali = lista.filter(function (i) { return i.c !== 'NOTA'; });
-  var note = lista.filter(function (i) { return i.n; }).length;
-  var fuori = !inForzaIl(m, data);
-  return '<div class="riga-br cella' + (fuori ? ' fuori' : '') + '" data-m="' + esc(m.id) + '" data-d="' + data + '">'
-    + '<span class="riga-nome">' + etich + '</span><span class="riga-codici">'
-    + (reali.map(function (i) { return etichetta(i.c, i.l); }).join(' ') || '<span class="vuoto">' + (fuori ? 'non in forza' : '—') + '</span>')
-    + (note ? ' <span class="nota-riga" title="note">●</span>' : '') + '</span></div>';
 }
 
 function inForzaIl(m, d) {
@@ -668,10 +613,7 @@ function sostituisciCella(mId, data, lista) {
   var el = document.querySelector('.cella[data-m="' + mId + '"][data-d="' + data + '"]');
   var m = RU.militari.filter(function (x) { return x.id === mId; })[0];
   var g = RU.giorni.filter(function (x) { return x.data === data; })[0];
-  if (el && m && g) {
-    if (el.tagName === 'TD') el.outerHTML = htmlCella(m, g);
-    else el.outerHTML = htmlRiga(m, data, el.querySelector('.riga-nome').innerHTML);
-  }
+  if (el && m && g) el.outerHTML = htmlCella(m, g);
   aggiornaTotali();
   salvaRUinMemoria();
 }
@@ -763,7 +705,7 @@ function inviaCoda() {
 }
 
 function collegaGriglia() {
-  var area = document.getElementById('griglia') || document.querySelector('.lista-br');
+  var area = document.getElementById('griglia');
   if (!area) return;
   area.addEventListener('mousedown', function (ev) {
     var el = ev.target.closest('.cella');
@@ -1044,7 +986,7 @@ function htmlAzioniRapide(m, mod) {
       + '<button class="azione" onclick="dialogoPeriodo(' + J(m.id) + ',{titolo:\'Inserisci un periodo\',restaQui:true})">📅 Inserisci periodo</button>'
       + (cong ? '<button class="azione" onclick="dialogoCongedo(' + J(m.id) + ',' + J(cong) + ')">🎖️ Congedo</button>' : '');
   }
-  h += '<a class="azione" href="' + rottaBr(a, me, 'militare', m.id) + '">🗓️ Vedi il suo mese</a>';
+  h += '<a class="azione" href="' + rottaBr(a, me, m.id) + '">🗓️ Vedi il suo mese</a>';
   if (m.telefono) h += '<a class="azione" href="tel:' + esc(String(m.telefono).replace(/[^0-9+]/g, '')) + '">📞 Chiama</a>';
   return h + '</div>';
 }
@@ -1072,12 +1014,12 @@ function htmlMeseMilitare(m, r) {
   var o = oggi(), a = Number(o.slice(0, 4)), me = Number(o.slice(5, 7));
   var per = {};
   r.mese.forEach(function (i) { if (i.c !== 'NOTA') (per[i.d] = per[i.d] || []).push(i); });
-  var ultimo = new Date(a, me, 0).getDate(), h = '<section class="riquadro"><h2>' + MESI[me] + ' ' + a + ' <a class="piccolo" href="' + rottaBr(a, me, 'militare', m.id) + '">apri &rarr;</a></h2><div class="mini-mese">';
+  var ultimo = new Date(a, me, 0).getDate(), h = '<section class="riquadro"><h2>' + MESI[me] + ' ' + a + ' <a class="piccolo" href="' + rottaBr(a, me, m.id) + '">apri nel brogliaccio &rarr;</a></h2><div class="mini-mese">';
   var nomi = ['D', 'L', 'M', 'M', 'G', 'V', 'S'], vuoti = (giornoSett(a + '-' + pad(me) + '-01') + 6) % 7;
   for (var v = 0; v < vuoti; v++) h += '<span></span>';
   for (var g = 1; g <= ultimo; g++) {
     var d = a + '-' + pad(me) + '-' + pad(g), l = per[d] || [], k = l.length ? codice(l[0].c) : null, gs = giornoSett(d);
-    h += '<a class="mini-g' + (d === o ? ' oggi' : '') + (gs === 0 || gs === 6 ? ' fest' : '') + '" href="' + rottaBr(a, me, 'giorno', d) + '"'
+    h += '<a class="mini-g' + (d === o ? ' oggi' : '') + (gs === 0 || gs === 6 ? ' fest' : '') + '" href="' + rottaBr(a, me, m.id) + '"'
       + (k ? ' style="background:' + esc(k.colore_sfondo) + ';color:' + esc(k.colore_testo) + '"' : '')
       + ' title="' + esc(it(d) + (l.length ? ': ' + l.map(function (i) { return i.c + (i.l ? ' ' + i.l : ''); }).join(' + ') : '')) + '">'
       + '<small>' + nomi[gs] + g + '</small><span>' + esc(l.length ? l[0].c : '') + '</span></a>';

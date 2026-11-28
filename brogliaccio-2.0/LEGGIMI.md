@@ -4,7 +4,7 @@
 >
 > **Novità della 2.0**
 > 1. **Pagine istantanee.** Le pagine già viste si aprono subito dalla memoria del browser e si aggiornano da sole in sottofondo. Dopo l'accesso vengono precaricati Dati della forza, Brogliaccio del mese, Elenco personale e Scadenze. La memoria vale solo per la scheda aperta e si svuota all'uscita.
-> 2. **Brogliaccio da telefono.** Ci sono tre viste: **Giorno** (tutti i militari di un giorno, con le frecce per cambiare giorno), **Militare** (il mese di una persona, un giorno per riga) e **Mese** (la griglia classica). Sul telefono si apre la vista Giorno, sul computer la vista Mese.
+> 2. **Brogliaccio:** resta la sola vista del mese, anche sul telefono. *Vedi il suo mese* dalla scheda apre il mese ed evidenzia la riga del militare.
 > 3. **Codici a pulsanti colorati.** I codici più usati nel mese sono sempre visibili come pulsanti; gli altri si trovano in *Altro…*. Si sceglie un codice e si toccano le caselle; *✖ Cancella* svuota le caselle toccate.
 > 4. **Annulla.** Dopo ogni modifica di una casella compare per 12 secondi il pulsante *Annulla*, che rimette le caselle com'erano, compreso lo smonto delle guardie.
 > 6. **Menu più corto.** Le voci sono Dati della forza, Brogliaccio, Elenco personale, **Statistiche** (Licenze dell'anno, Riepilogo anni e Servizi, come schede della stessa pagina), Scadenze e **⚙ Altro**. In *⚙ Altro* ci sono Configurazione, Importa Excel, Utenti, Registro, la cartella su Drive e Cambia password: ognuno vede solo le voci del proprio ruolo.
@@ -18,7 +18,7 @@
 >     - Il residuo non va riportato a mano: dal 1° gennaio è nel *Riepilogo anni*, nel residuo totale.
 > 17. **Stampe pronte** (*Statistiche → Stampe*):
 >     - **Ordine dei servizi della settimana** (da lunedì a domenica): chi è di guardia, Udp e Gdg ogni giorno, gli smonti, chi è fuori sede e chi è assente. Si stampa su A4 orizzontale.
->     - **Riepilogo mensile per il comandante**: la forza a inizio e fine mese, chi è entrato e chi è uscito, e per ogni militare servizi, giorni fuori sede, giorni di assenza e smonti, con il dettaglio dei periodi (es. *LIC ORD 3-10*). Poi la situazione giorno per giorno e il totale dei giorni per codice.
+>     - **Riepilogo mensile per il comandante**: la forza a inizio e fine mese, chi è entrato e chi è uscito, e per ogni militare servizi, giorni fuori sede e giorni di assenza (gli smonti non contano come assenza), con il dettaglio dei periodi (es. *LIC ORD 3-10*). Poi la situazione giorno per giorno.
 >     - **Stampa** usa la stampante del computer (o *Salva come PDF* del browser). **Salva PDF su Drive** crea il PDF nella cartella *Esportazioni* e lo scarica.
 > 7. **Scheda militare.** Toccando un nome si apre la scheda, con le azioni rapide *Metti in licenza*, *Registra PEFO*, *Inserisci periodo*, *Congedo*, *Vedi il suo mese* e *Chiama*. La scheda mostra anche il calendario del mese in corso e i servizi dell'anno.
 >
@@ -89,7 +89,9 @@ Si entra con **nome utente e password del Ruolino**, senza bisogno di un account
 * **Scadenze**: clicca su una casella per registrare o rinnovare (↻). Nel modulo puoi **allegare un PDF o una foto**:
   il file finisce su Drive in `Documenti` e la graffetta 📎 lo scarica.
 * **Licenze**: inserisci a mano la spettanza di ogni persona. Il goduto viene calcolato dal ruolino.
-  RC scala le *Ore di recupero* secondo l'orario (RC FEST è un giorno di assenza e non scala ore): lun-gio 8 ore, ven 4 ore, sabato, domenica e festivi 0
+  **RC** (recupero compensativo) scala le *Ore di recupero* secondo l'orario: lun-gio 8 ore, ven 4 ore, sabato, domenica e festivi 0.
+  L'RC del giorno dopo un servizio (guardie, Udp, Gdg) è lo smonto e non scala ore.
+  **RC FEST** (recupero festivo) vale un giorno intero di assenza e non scala ore. Il programma non permette di metterlo il giorno dopo un servizio, perché lì spetta lo smonto.
   (modificabile in *Configurazione → Orario di lavoro*).
 * **Servizi**: quante guardie, Udp e Gdg ha fatto ognuno nel mese o nell'anno, con chi ne ha fatti di meno in verde.
 * **Dati della forza → Stampa**: foglio A4 con riepilogo e situazione nominativa di tutto il personale.

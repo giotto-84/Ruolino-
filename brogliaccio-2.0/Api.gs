@@ -621,6 +621,24 @@ function aggiungiSmonto_(m, data, codice, utente) {
     note: nota, modificato_da: utente.email, modificato_il: quando }]);
 }
 
+/**
+ * RC FEST e' un giorno intero di riposo: non si puo' mettere il giorno dopo un servizio con smonto
+ * (guardie, Udp, Gdg), perche' quel giorno spetta lo smonto (RC). chiavi = elenco "militare|data".
+ */
+function verificaRcFest_(codice, chiavi, ignora) {
+  if (codice !== 'RC FEST') return;
+  var servizi = giorniServizio_(), no = [];
+  chiavi.forEach(function (k) {
+    var p = k.split('|'), prima = p[0] + '|' + aggiungiGiorni_(p[1], -1);
+    if (servizi[prima] && !(ignora && ignora[prima])) no.push(p);
+  });
+  if (!no.length) return;
+  var mil = mappa_(leggi_('Militari'), 'id');
+  throw new Error('RC FEST non si puo\' mettere il giorno dopo un servizio (li\' spetta lo smonto): '
+    + no.slice(0, 5).map(function (p) { return (mil[p[0]] ? mil[p[0]].cognome + ' ' : '') + p[1].split('-').reverse().join('/'); }).join(', ')
+    + (no.length > 5 ? ' e altri ' + (no.length - 5) : '') + '.');
+}
+
 function cellaSalva_(d, utente) {
   if (!dataValida_(d.data)) throw new Error('Data non valida');
   verificaNonArchiviato_(d.data); verificaNonArchiviato_(d.al);
@@ -634,6 +652,7 @@ function cellaSalva_(d, utente) {
     return impieghiCella_(m.id, d.data);
   }
   verificaGiorno_(cod, d.data);
+  verificaRcFest_(d.codice, [m.id + '|' + d.data]);
   if (d.id) {
     // modifica di un elemento gia' inserito: se cambia il codice, il vecchio viene tolto (con il suo smonto)
     var vecchio = leggi_('Impieghi').filter(function (i) { return i.id === String(d.id) && i.militare_id === m.id && i.data === d.data; })[0];
@@ -763,6 +782,8 @@ function periodo_(d, utente) {
   }
   var chiavi = {};
   militari.forEach(function (m) { giorni.forEach(function (g) { if (inForza_(m, g)) chiavi[m.id + '|' + g] = true; }); });
+  // con "sostituisci" i servizi dentro il periodo vengono tolti: il giorno dopo non e' piu' uno smonto
+  verificaRcFest_(d.codice, Object.keys(chiavi), d.sostituisci ? chiavi : null);
   eliminaImpieghi_(function (i) {
     return chiavi[i.militare_id + '|' + i.data] && (d.sostituisci || i.codice === d.codice);
   });

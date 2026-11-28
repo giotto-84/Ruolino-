@@ -61,7 +61,9 @@ Si entra con **nome utente e password del Ruolino**, senza bisogno di un account
 * **Scadenze**: clicca su una casella per registrare o rinnovare (↻). Nel modulo puoi **allegare un PDF o una foto**:
   il file finisce su Drive in `Documenti` e la graffetta 📎 lo scarica.
 * **Licenze**: inserisci a mano la spettanza di ogni persona. Il goduto viene calcolato dal ruolino.
-  RC scala le *Ore di recupero* secondo l'orario (RC FEST è un giorno di assenza e non scala ore): lun-gio 8 ore, ven 4 ore, sabato, domenica e festivi 0
+  **RC** (recupero compensativo) scala le *Ore di recupero* secondo l'orario: lun-gio 8 ore, ven 4 ore, sabato, domenica e festivi 0.
+  L'RC del giorno dopo un servizio (guardie, Udp, Gdg) è lo smonto e non scala ore.
+  **RC FEST** (recupero festivo) vale un giorno intero di assenza e non scala ore. Il programma non permette di metterlo il giorno dopo un servizio, perché lì spetta lo smonto.
   (modificabile in *Configurazione → Orario di lavoro*).
 * **Servizi**: quante guardie, Udp e Gdg ha fatto ognuno nel mese o nell'anno, con chi ne ha fatti di meno in verde.
 * **Dati della forza → Stampa**: foglio A4 con riepilogo e situazione nominativa di tutto il personale.

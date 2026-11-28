@@ -370,16 +370,14 @@ function stampaMese_(d, codici) {
   }).join('');
 
   // 2. per militare: periodi consecutivi dello stesso codice
-  var totCod = {}, servizi = giorniServizio_();
+  var servizi = giorniServizio_();
   var righeM = militari.map(function (m) {
-    var nSer = 0, nFuo = 0, nAss = 0, nSmo = 0, periodi = [], aperto = null;
+    var nSer = 0, nFuo = 0, nAss = 0, periodi = [], aperto = null;
     giorni.forEach(function (g) {
       var l = perMilGiorno[m.id + '|' + g.data] || [];
-      var smonto = l.filter(function (i) { return eSmonto_(i, servizi); }).length;
-      if (smonto) nSmo++;
       var cods = {};
       l.forEach(function (i) {
-        var c = codici[i.codice]; cods[i.codice] = true; totCod[i.codice] = (totCod[i.codice] || 0) + 1;
+        var c = codici[i.codice]; cods[i.codice] = true;
         if (c.categoria === 'SER') nSer++;
       });
       var ass = l.filter(function (i) { return !vero_(codici[i.codice].presente_in_sede) && !eSmonto_(i, servizi); })[0];
@@ -398,14 +396,13 @@ function stampaMese_(d, codici) {
       return chipS_(p.c, codici) + ' ' + (a === b ? a : a + '-' + b);
     }).join(' ');
     return '<tr><td>' + escS_(nomeMil_(m)) + (m.stato === 'EXT' ? ' <small>(extra)</small>' : '') + '</td><td class="n">' + (nSer || '') + '</td><td class="n">' + (nFuo || '')
-      + '</td><td class="n">' + (nAss || '') + '</td><td class="n">' + (nSmo || '') + '</td><td>' + (dett || '<span class="vuoto">-</span>') + '</td></tr>';
+      + '</td><td class="n">' + (nAss || '') + '</td><td>' + (dett || '<span class="vuoto">-</span>') + '</td></tr>';
   }).join('');
 
   // 3. movimenti di forza nel mese
   var entrati = tutti.filter(function (m) { return m.data_ingresso >= dal && m.data_ingresso <= al; });
   var usciti = tutti.filter(function (m) { return m.data_uscita >= dal && m.data_uscita <= al; });
   var inizio = tutti.filter(function (m) { return inForza_(m, dal); }).length, fine = tutti.filter(function (m) { return inForza_(m, al); }).length;
-  var cods = ordina_(leggi_('Codici'), 'ordine').filter(function (c) { return totCod[c.codice]; });
   var titolo = 'Riepilogo ' + MESI[mese] + ' ' + anno;
   return {
     titolo: titolo,
@@ -413,12 +410,10 @@ function stampaMese_(d, codici) {
       + '<p class="sotto">Forza al ' + dataIt_(dal) + ': <strong>' + inizio + '</strong> &nbsp; Forza al ' + dataIt_(al) + ': <strong>' + fine + '</strong>'
       + (entrati.length ? ' &nbsp; Entrati: ' + entrati.map(function (m) { return escS_(nomeBreve_(m)) + ' (' + dataIt_(m.data_ingresso).slice(0, 5) + ')'; }).join(', ') : '')
       + (usciti.length ? ' &nbsp; Usciti: ' + usciti.map(function (m) { return escS_(nomeBreve_(m)) + ' (' + dataIt_(m.data_uscita).slice(0, 5) + ')'; }).join(', ') : '') + '</p>'
-      + '<h3>Impieghi del personale</h3><table><tr><th>Militare</th><th class="n">Servizi</th><th class="n">Giorni fuori sede</th><th class="n">Giorni di assenza</th><th class="n">Smonti</th><th>Dettaglio (giorni del mese)</th></tr>'
-      + (righeM || '<tr><td colspan="6" class="vuoto">Nessun militare in forza.</td></tr>') + '</table>'
+      + '<h3>Impieghi del personale</h3><table><tr><th>Militare</th><th class="n">Servizi</th><th class="n">Giorni fuori sede</th><th class="n">Giorni di assenza</th><th>Dettaglio (giorni del mese)</th></tr>'
+      + (righeM || '<tr><td colspan="5" class="vuoto">Nessun militare in forza.</td></tr>') + '</table>'
       + '<h3>Situazione giorno per giorno</h3><table><tr><th>Giorno</th><th class="n">Forza</th><th class="n">Presenti in sede</th><th class="n">Di servizio</th><th class="n">Fuori sede</th><th class="n">Assenti</th></tr>' + righeG + '</table>'
-      + '<h3>Totale giorni per codice</h3><table><tr>' + cods.map(function (c) { return '<th class="n">' + chipS_(c.codice, codici) + '</th>'; }).join('') + '</tr><tr>'
-      + cods.map(function (c) { return '<td class="n">' + totCod[c.codice] + '</td>'; }).join('') + '</tr></table>'
-      + '<p class="piede">Smonti = RC il giorno dopo una guardia, Udp o Gdg: sono nel dettaglio ma non contano come giorni di assenza. Nella situazione giorno per giorno sono tra gli assenti, come in Dati della forza. Sabato, domenica e festivi: in sede conta solo chi ha un servizio o un\'attivita\'.</p>'
+      + '<p class="piede">Gli smonti (RC il giorno dopo una guardia, Udp o Gdg) sono nel dettaglio ma non contano come giorni di assenza. Nella situazione giorno per giorno sono tra gli assenti, come in Dati della forza. Sabato, domenica e festivi: in sede conta solo chi ha un servizio o un\'attivita\'.</p>'
   };
 }
 

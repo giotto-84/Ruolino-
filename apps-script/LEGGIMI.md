@@ -72,7 +72,8 @@ Le pagine già viste si aprono subito e si aggiornano da sole in sottofondo.
 * **Statistiche**:
   * **Licenze dell'anno**: inserisci a mano la spettanza di ogni persona; il goduto viene calcolato dal brogliaccio.
     Licenze e ore di recupero godute si scalano **prima dal residuo degli anni precedenti** (dal più vecchio), poi dalla spettanza dell'anno.
-    La tabella mostra per ogni contatore: *Anni prec.* (residuo a inizio anno), *Spett.*, *Goduto* (con quanto è stato scalato dagli anni precedenti) e *Residuo* totale. *Copia spettanze dall'anno precedente*, a gennaio, riporta le spettanze dell'anno prima, solo dove mancano.
+    La tabella mostra per ogni contatore: *Anni prec.* (residuo a inizio anno), *Spett.*, *Goduto* e *Residuo* totale.
+    Passando il mouse sul goduto si vede quanto è stato scalato dagli anni precedenti. *Copia spettanze dall'anno precedente*, a gennaio, riporta le spettanze dell'anno prima, solo dove mancano.
   * **Licenze: riepilogo anni**: per ogni anno quanto resta di quella spettanza, e il residuo totale.
   * **Servizi**: quante guardie, Udp e Gdg ha fatto ognuno nel mese o nell'anno, con chi ne ha fatti di meno in verde.
   * **Fine anno**: chi ha ancora giorni o ore da godere (residuo degli anni precedenti più quello dell'anno), i giorni lavorativi rimasti, e in rosso chi ha più giorni da godere che giorni lavorativi rimasti. *pianifica* apre l'inserimento del periodo. Il residuo non va riportato a mano: dal 1° gennaio è nel residuo totale del riepilogo anni.
@@ -114,6 +115,7 @@ Il link resta lo stesso.
 
 | Versione | Data | Novità |
 |---|---|---|
+| 2.4 | 30/11/2026 | Colonna Goduto più pulita: tolta la scritta "da anni prec." (resta nel suggerimento al passaggio del mouse). |
 | 2.3 | 30/11/2026 | Licenze e recuperi si scalano prima dal residuo degli anni precedenti. Numero di versione visibile nel programma. |
 | 2.2 | 30/11/2026 | Stampa dell'elenco del personale (effettivi o selezionati). |
 | 2.1 | 29/11/2026 | Versione unica: le funzioni della 2.0 nel Ruolino. Licenze a fine anno, stampe pronte. RC FEST è un giorno di assenza, non scala ore e non si può mettere il giorno dopo un servizio. |

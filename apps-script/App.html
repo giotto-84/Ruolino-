@@ -971,7 +971,7 @@ function vistaMilitare(id, anno) {
       + CFG.contatori.filter(function (c) { return si(c.attivo); }).map(function (c) {
         var v = r.contatori[c.nome] || { spettante: null, goduto: 0, precedente: 0, daPrecedente: 0, residuo: 0 }, res = v.residuo;
         return '<tr><td>' + esc(c.nome) + ' (' + (c.unita === 'ORE' ? 'ore' : 'giorni') + ')</td><td>' + num(v.precedente) + '</td><td>' + num(v.spettante) + '</td><td' + (v.daPrecedente ? ' title="di cui ' + num(v.daPrecedente) + ' scalati dagli anni precedenti"' : '') + '>' + num(v.goduto)
-          + (v.daPrecedente ? ' <small>(' + num(v.daPrecedente) + ' da anni prec.)</small>' : '') + '</td><td class="' + (res < 0 ? 'negativo' : '') + '"><strong>' + num(res) + '</strong></td><td>'
+          + '</td><td class="' + (res < 0 ? 'negativo' : '') + '"><strong>' + num(res) + '</strong></td><td>'
           + (mod ? '<button class="link" onclick="dialogoSpettanza(' + J(m.id) + ',' + J(c.nome) + ',' + anno + ',' + J((v.spettante === null ? '' : v.spettante)) + ')">imposta</button> | <button class="link" onclick="dialogoMovimento(' + J(m.id) + ',' + J(c.nome) + ',' + anno + ')">movimento</button>' : '') + '</td></tr>';
       }).join('') + '</table>'
       + (Object.keys(r.servizi || {}).length ? '<h3>Servizi ' + anno + '</h3><p>' + Object.keys(r.servizi).sort().map(function (c) { return etichetta(c) + ' <strong>' + r.servizi[c] + '</strong>'; }).join(' &nbsp; ') + '</p>' : '');
@@ -1206,7 +1206,7 @@ function vistaLicenze(anno, contatore) {
           if (modifica) cella = '<input class="inp-spett" type="number" step="any" data-m="' + esc(m.id) + '" data-c="' + esc(c.nome) + '" data-orig="' + (vuota ? '' : sp) + '" value="' + (vuota ? '' : sp) + '">';
           else if (mod) cella = '<button class="link" onclick="dialogoSpettanza(' + J(m.id) + ',' + J(c.nome) + ',' + anno + ',' + J(vuota ? '' : sp) + ')">' + (vuota ? '<span class="vuoto">imposta</span>' : num(sp)) + '</button>';
           else cella = vuota ? '' : num(sp);
-          return '<td class="' + (pr ? '' : 'vuoto') + '">' + num(pr) + '</td><td>' + cella + '</td><td' + (dp ? ' title="di cui ' + num(dp) + ' scalati dagli anni precedenti"' : '') + '>' + num(go) + (dp ? '<br><small>' + num(dp) + ' da anni prec.</small>' : '') + '</td><td class="' + (res < 0 ? 'negativo' : '') + '"><strong>' + num(res) + '</strong></td>';
+          return '<td class="' + (pr ? '' : 'vuoto') + '">' + num(pr) + '</td><td>' + cella + '</td><td' + (dp ? ' title="di cui ' + num(dp) + ' scalati dagli anni precedenti"' : '') + '>' + num(go) + '</td><td class="' + (res < 0 ? 'negativo' : '') + '"><strong>' + num(res) + '</strong></td>';
         }).join('') + '</tr>';
       }).join('') + '</table></div>';
     main(h);

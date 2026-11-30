@@ -11,7 +11,7 @@
  */
 
 /** Numero di versione del programma: va aumentato a ogni aggiornamento (elenco delle versioni nel LEGGIMI). */
-var VERSIONE = '2.3';
+var VERSIONE = '2.4';
 var DATA_VERSIONE = '30/11/2026';
 
 function doGet() {

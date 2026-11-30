@@ -70,8 +70,10 @@ Le pagine già viste si aprono subito e si aggiornano da sole in sottofondo.
   * il calendario del mese in corso, i servizi dell'anno, le licenze e le scadenze.
 * **Elenco personale**: *🖨 Stampa effettivi* stampa la lista di tutto il personale effettivo, in ordine di grado. Spunta le caselle a sinistra e usa *🖨 Stampa selezionati* per stampare solo quelli. La selezione resta anche se cerchi o filtri. La stampa riporta grado, cognome, nome, incarico e impiego.
 * **Statistiche**:
-  * **Licenze dell'anno**: inserisci a mano la spettanza di ogni persona; il goduto viene calcolato dal brogliaccio. *Copia spettanze dall'anno precedente*, a gennaio, riporta le spettanze dell'anno prima, solo dove mancano.
-  * **Licenze: riepilogo anni**: residuo di ogni anno e residuo totale.
+  * **Licenze dell'anno**: inserisci a mano la spettanza di ogni persona; il goduto viene calcolato dal brogliaccio.
+    Licenze e ore di recupero godute si scalano **prima dal residuo degli anni precedenti** (dal più vecchio), poi dalla spettanza dell'anno.
+    La tabella mostra per ogni contatore: *Anni prec.* (residuo a inizio anno), *Spett.*, *Goduto* (con quanto è stato scalato dagli anni precedenti) e *Residuo* totale. *Copia spettanze dall'anno precedente*, a gennaio, riporta le spettanze dell'anno prima, solo dove mancano.
+  * **Licenze: riepilogo anni**: per ogni anno quanto resta di quella spettanza, e il residuo totale.
   * **Servizi**: quante guardie, Udp e Gdg ha fatto ognuno nel mese o nell'anno, con chi ne ha fatti di meno in verde.
   * **Fine anno**: chi ha ancora giorni o ore da godere (residuo degli anni precedenti più quello dell'anno), i giorni lavorativi rimasti, e in rosso chi ha più giorni da godere che giorni lavorativi rimasti. *pianifica* apre l'inserimento del periodo. Il residuo non va riportato a mano: dal 1° gennaio è nel residuo totale del riepilogo anni.
   * **Stampe**:
@@ -92,6 +94,8 @@ Le pagine già viste si aprono subito e si aggiornano da sole in sottofondo.
 
 ## Aggiornare il programma
 
+Il numero di versione si vede accanto al logo, nella pagina di accesso e in *⚙ Altro*. Dopo un aggiornamento controlla che sia cambiato.
+
 Quando cambia il codice: incolla i file aggiornati nell'editor, poi
 *Esegui il deployment → Gestisci deployment → modifica (matita) → Versione: Nuova versione → Esegui il deployment*.
 Il link resta lo stesso.
@@ -105,3 +109,13 @@ Il link resta lo stesso.
 * **Copie del programma.** Se fai una copia del Foglio (*File → Crea una copia*), alla prima apertura il programma lo capisce e crea cartelle proprie accanto alla copia, senza mai usare quelle dell'originale.
 * Il Foglio e la cartella restano privati: **non condividerli**. Chi avesse accesso al Foglio potrebbe modificare dati e programma.
 * Per provare la logica: `node --test apps-script/test/logica.test.js`.
+
+## Versioni
+
+| Versione | Data | Novità |
+|---|---|---|
+| 2.3 | 30/11/2026 | Licenze e recuperi si scalano prima dal residuo degli anni precedenti. Numero di versione visibile nel programma. |
+| 2.2 | 30/11/2026 | Stampa dell'elenco del personale (effettivi o selezionati). |
+| 2.1 | 29/11/2026 | Versione unica: le funzioni della 2.0 nel Ruolino. Licenze a fine anno, stampe pronte. RC FEST è un giorno di assenza, non scala ore e non si può mettere il giorno dopo un servizio. |
+| 2.0 | 28/11/2026 | Pagine istantanee, codici a pulsanti, Annulla, scheda militare con azioni rapide, menu corto, ricerca veloce, colori per famiglia, salvataggi raggruppati. |
+| 1.x | 11/2026 | Prima versione web: brogliaccio, licenze, scadenze, servizi, accesso con password. |

@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <?!= include('Stile'); ?>
 </head>
-<body>
+<body data-versione="<?= VERSIONE ?>" data-data-versione="<?= DATA_VERSIONE ?>">
 <header class="barra">
   <button class="hamburger" onclick="apriMenu()" aria-label="Menu">☰</button>
-  <a class="logo" href="#situazione">RUOLINO</a>
+  <a class="logo" href="#situazione">RUOLINO <small class="versione">v<?= VERSIONE ?></small></a>
   <span id="pagina-attuale"></span>
   <nav id="menu"></nav>
   <div class="utente" id="utente"></div>

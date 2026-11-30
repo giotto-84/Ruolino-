@@ -235,17 +235,11 @@ function fineAnno_(d) {
   var contatori = ordina_(leggi_('Contatori'), 'ordine').filter(function (c) { return vero_(c.attivo); });
   var valori = {};
   contatori.forEach(function (c) {
-    var r = licenzeRiepilogo_({ contatore: c.nome, oggi: fine, anchePersi: true });
+    var dati = datiContatore_(c.nome);
     militari.forEach(function (m) {
-      var prec = 0, quest = 0, haDati = false;
-      r.anni.forEach(function (a) {
-        var k = m.id + '|' + a, sp = r.spettanze[k], go = r.goduto[k] || 0;
-        if ((sp === undefined || sp === null) && !go) return;
-        haDati = true;
-        var res = (sp || 0) - go;
-        if (a < anno) prec += res; else if (a === anno) quest += res;
-      });
-      if (haDati) valori[m.id + '|' + c.nome] = { prec: tondo_(prec), anno: tondo_(quest), totale: tondo_(prec + quest) };
+      var x = fifo_(dati, m.id, anno).perAnno[anno];
+      var haDati = dati.anni.some(function (a) { return a <= anno && (dati.spettanze[m.id + '|' + a] !== undefined || dati.goduto[m.id + '|' + a]); });
+      if (haDati) valori[m.id + '|' + c.nome] = { prec: x.residuoPrec, anno: x.residuoAnno, totale: x.residuo };
     });
   });
   return {

@@ -10,6 +10,10 @@
  * scadenze), Consultazione (sola lettura).
  */
 
+/** Numero di versione del programma: va aumentato a ogni aggiornamento (elenco delle versioni nel LEGGIMI). */
+var VERSIONE = '2.3';
+var DATA_VERSIONE = '30/11/2026';
+
 function doGet() {
   var pagina = HtmlService.createTemplateFromFile('Index').evaluate()
     .setTitle('Ruolino')
@@ -888,22 +892,10 @@ function scalato_(i, c, orario, servizi) {
 }
 
 function situazioneContatori_(militareId, anno) {
-  var codici = mappa_(leggi_('Codici'), 'codice');
-  var orario = configurazione_().orario;
-  var a = String(anno), out = {}, servizi = giorniServizio_();
-  leggi_('Contatori').forEach(function (c) { out[c.nome] = { spettante: null, goduto: 0 }; });
-  leggi_('Spettanze').forEach(function (s) {
-    if (s.anno === a && out[s.contatore] && (!militareId || s.militare_id === militareId)) {
-      if (militareId) out[s.contatore].spettante = numero_(s.quantita);
-    }
-  });
-  leggi_('Impieghi').forEach(function (i) {
-    if (i.militare_id !== militareId || i.data.slice(0, 4) !== a) return;
-    var c = codici[i.codice];
-    if (c && c.contatore && out[c.contatore]) out[c.contatore].goduto += scalato_(i, c, orario, servizi);
-  });
-  leggi_('Movimenti').forEach(function (mv) {
-    if (mv.militare_id === militareId && mv.anno === a && out[mv.contatore]) out[mv.contatore].goduto += numero_(mv.quantita) || 0;
+  var a = Number(anno), out = {};
+  leggi_('Contatori').forEach(function (c) {
+    var x = fifo_(datiContatore_(c.nome), militareId, a).perAnno[a];
+    out[c.nome] = { spettante: x.spettante, goduto: x.goduto, precedente: x.precInizio, daPrecedente: x.daPrec, residuo: x.residuo };
   });
   return out;
 }
@@ -942,24 +934,18 @@ function militareScheda_(d) {
 // Licenze
 // ---------------------------------------------------------------------------
 function licenze_(d) {
-  var a = String(d.anno);
-  var codici = mappa_(leggi_('Codici'), 'codice');
-  var orario = configurazione_().orario;
+  var a = Number(d.anno);
   var militari = militariOrdinati_().filter(function (m) { return inForza_(m, a + '-01-01', a + '-12-31'); });
-  var spett = {}, goduto = {}, servizi = giorniServizio_();
-  leggi_('Spettanze').forEach(function (s) { if (s.anno === a) spett[s.militare_id + '|' + s.contatore] = numero_(s.quantita); });
-  leggi_('Impieghi').forEach(function (i) {
-    var c = codici[i.codice];
-    if (!c || !c.contatore || i.data.slice(0, 4) !== a) return;
-    var k = i.militare_id + '|' + c.contatore;
-    goduto[k] = (goduto[k] || 0) + scalato_(i, c, orario, servizi);
+  var spett = {}, goduto = {}, prec = {}, daPrec = {}, residuo = {};
+  leggi_('Contatori').filter(function (c) { return vero_(c.attivo); }).forEach(function (c) {
+    var dati = datiContatore_(c.nome);
+    militari.forEach(function (m) {
+      var x = fifo_(dati, m.id, a).perAnno[a], k = m.id + '|' + c.nome;
+      if (x.spettante !== null) spett[k] = x.spettante;
+      goduto[k] = x.goduto; prec[k] = x.precInizio; daPrec[k] = x.daPrec; residuo[k] = x.residuo;
+    });
   });
-  leggi_('Movimenti').forEach(function (mv) {
-    if (mv.anno !== a) return;
-    var k = mv.militare_id + '|' + mv.contatore;
-    goduto[k] = (goduto[k] || 0) + (numero_(mv.quantita) || 0);
-  });
-  return { militari: militari, spettanze: spett, goduto: goduto };
+  return { militari: militari, spettanze: spett, goduto: goduto, precedente: prec, daPrecedente: daPrec, residuo: residuo };
 }
 
 function spettanzaSalva_(d) {
@@ -1001,13 +987,12 @@ function spettanzeSalva_(d) {
 }
 
 /** Riepilogo pluriennale di un contatore: per militare e anno spettante, goduto, residuo; piu' il residuo totale. */
-function licenzeRiepilogo_(d) {
-  var cont = mappa_(leggi_('Contatori'), 'nome')[d.contatore];
+/** Spettanze e goduto di un contatore per militare e anno: chiavi "militare|anno". */
+function datiContatore_(nome) {
+  var cont = mappa_(leggi_('Contatori'), 'nome')[nome];
   if (!cont) throw new Error('Contatore sconosciuto');
   var codici = mappa_(leggi_('Codici'), 'codice'), orario = configurazione_().orario;
-  var annoCorrente = Number(d.oggi ? String(d.oggi).slice(0, 4) : new Date().getFullYear());
   var spett = {}, goduto = {}, anni = {}, servizi = giorniServizio_();
-  anni[annoCorrente] = true;
   leggi_('Spettanze').forEach(function (s) {
     if (s.contatore !== cont.nome) return;
     spett[s.militare_id + '|' + s.anno] = numero_(s.quantita); anni[s.anno] = true;
@@ -1023,10 +1008,60 @@ function licenzeRiepilogo_(d) {
     var k = mv.militare_id + '|' + mv.anno;
     goduto[k] = (goduto[k] || 0) + (numero_(mv.quantita) || 0); anni[mv.anno] = true;
   });
-  var elenco = Object.keys(anni).map(Number).filter(function (a) { return a >= 2000 && a <= annoCorrente + 1; }).sort();
+  return { contatore: cont, spettanze: spett, goduto: goduto, anni: Object.keys(anni).map(Number).filter(function (a) { return a >= 2000 && a <= 2100; }).sort() };
+}
+
+/**
+ * Il goduto di un anno consuma prima i residui degli anni precedenti (dal piu' vecchio), poi la spettanza dell'anno.
+ * Calcola fino all'anno "fino" compreso. Restituisce per ogni anno:
+ *   precInizio = residuo degli anni precedenti a inizio anno,
+ *   daPrec     = quanto del goduto dell'anno e' stato scalato dagli anni precedenti,
+ *   residuoPrec / residuoAnno = cosa resta a fine anno degli anni precedenti / della spettanza dell'anno,
+ * e "rimasto": quanto resta di ogni anno di spettanza alla fine.
+ * Se il goduto supera tutto il disponibile, l'eccedenza va in negativo sull'anno in cui e' goduta.
+ */
+function fifo_(dati, militareId, fino) {
+  var cassetti = {}, perAnno = {}, anni = dati.anni.filter(function (a) { return a <= fino; });
+  if (anni.indexOf(fino) < 0) anni.push(fino);
+  anni.sort();
+  anni.forEach(function (a) {
+    var k = militareId + '|' + a, sp = dati.spettanze[k], go = dati.goduto[k] || 0;
+    var precInizio = 0;
+    Object.keys(cassetti).forEach(function (o) { precInizio += cassetti[o]; });
+    cassetti[a] = (sp || 0);
+    var daPrec = 0, resto = go;
+    if (resto < 0) { cassetti[a] -= resto; resto = 0; } // movimento che aggiunge
+    Object.keys(cassetti).map(Number).sort().forEach(function (o) {
+      if (resto <= 0 || cassetti[o] <= 0) return;
+      var preso = Math.min(cassetti[o], resto);
+      cassetti[o] -= preso; resto -= preso;
+      if (o < a) daPrec += preso;
+    });
+    if (resto > 0) cassetti[a] -= resto;
+    var residuoPrec = 0;
+    Object.keys(cassetti).forEach(function (o) { if (Number(o) < a) residuoPrec += cassetti[o]; });
+    perAnno[a] = { spettante: sp === undefined ? null : sp, goduto: tondo_(go), precInizio: tondo_(precInizio), daPrec: tondo_(daPrec),
+      residuoPrec: tondo_(residuoPrec), residuoAnno: tondo_(cassetti[a]), residuo: tondo_(residuoPrec + cassetti[a]) };
+  });
+  var rimasto = {};
+  Object.keys(cassetti).forEach(function (o) { rimasto[o] = tondo_(cassetti[o]); });
+  return { perAnno: perAnno, rimasto: rimasto };
+}
+
+function licenzeRiepilogo_(d) {
+  var dati = datiContatore_(d.contatore);
+  var annoCorrente = Number(d.oggi ? String(d.oggi).slice(0, 4) : new Date().getFullYear());
+  var elenco = dati.anni.filter(function (a) { return a <= annoCorrente + 1; });
+  if (elenco.indexOf(annoCorrente) < 0) elenco.push(annoCorrente);
+  elenco.sort();
   var dal = elenco[0] + '-01-01', al = elenco[elenco.length - 1] + '-12-31';
   var militari = militariOrdinati_().filter(function (m) { return inForza_(m, dal, al) || d.anchePersi; });
-  return { contatore: cont, anni: elenco, militari: militari, spettanze: spett, goduto: goduto };
+  var rimasto = {};
+  militari.forEach(function (m) {
+    var f = fifo_(dati, m.id, elenco[elenco.length - 1]);
+    Object.keys(f.rimasto).forEach(function (a) { rimasto[m.id + '|' + a] = f.rimasto[a]; });
+  });
+  return { contatore: dati.contatore, anni: elenco, militari: militari, spettanze: dati.spettanze, goduto: dati.goduto, rimasto: rimasto };
 }
 
 /** Quanti servizi (o altri codici) ha svolto ogni militare in un periodo. */
@@ -1275,7 +1310,7 @@ var AZIONI = {
   logout: { ruolo: 'Consultazione', anchePrimaDelCambio: true, fn: logout_ },
   documento: { ruolo: 'Consultazione', fn: documento_ },
   azzeraPassword: { ruolo: 'Amministratore', fn: azzeraPassword_ },
-  avvio: { ruolo: 'Consultazione', fn: function (d, u) { return { utente: utentePubblico_(u), config: configurazione_() }; } },
+  avvio: { ruolo: 'Consultazione', fn: function (d, u) { return { utente: utentePubblico_(u), config: configurazione_(), versione: VERSIONE, dataVersione: DATA_VERSIONE }; } },
   situazione: { ruolo: 'Consultazione', fn: situazione_ },
   ruolino: { ruolo: 'Consultazione', fn: ruolino_ },
   cella: { ruolo: 'Consultazione', fn: function (d) { return impieghiCella_(d.militare_id, d.data); } },

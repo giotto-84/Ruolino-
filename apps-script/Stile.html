@@ -334,4 +334,13 @@ dialog form { display: block; }
 @media (max-width: 760px) { .doc-stampa { padding: 8px; } .doc-stampa .doc { font-size: 10px; } }
 #griglia tr.evidenziata td.fisso { background: #fff3c4; font-weight: 700; }
 #griglia tr.evidenziata td { box-shadow: inset 0 2px 0 #e0a800, inset 0 -2px 0 #e0a800; }
+/* stampa dell'elenco del personale (composta nel browser) */
+.doc-temporanea { display: none; }
+@media print { body.stampa-doc .doc-temporanea { display: block; } }
+.doc { font: 11px Arial, sans-serif; color: #000; }
+.doc h2 { font-size: 16px; margin: 0 0 2px; } .doc .sotto { color: #444; margin: 0 0 10px; }
+.doc table { border-collapse: collapse; width: 100%; } .doc th, .doc td { border: 1px solid #888; padding: 4px 6px; text-align: left; vertical-align: top; }
+.doc th { background: #e6e9e3; } .doc .n { text-align: center; width: 30px; }
+@media print { .doc tr { break-inside: avoid; } }
+button[hidden], .bottone[hidden] { display: none !important; }
 </style>

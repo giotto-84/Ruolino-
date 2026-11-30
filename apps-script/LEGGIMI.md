@@ -68,6 +68,7 @@ Le pagine già viste si aprono subito e si aggiornano da sole in sottofondo.
 * **Scheda militare**: si apre toccando un nome, ovunque nel programma. Contiene:
   * le azioni rapide *Metti in licenza*, *Registra PEFO*, *Inserisci periodo*, *Congedo*, *Vedi il suo mese* (apre il brogliaccio con la sua riga evidenziata) e *Chiama*;
   * il calendario del mese in corso, i servizi dell'anno, le licenze e le scadenze.
+* **Elenco personale**: *🖨 Stampa effettivi* stampa la lista di tutto il personale effettivo, in ordine di grado. Spunta le caselle a sinistra e usa *🖨 Stampa selezionati* per stampare solo quelli. La selezione resta anche se cerchi o filtri. La stampa riporta grado, cognome, nome, incarico e impiego.
 * **Statistiche**:
   * **Licenze dell'anno**: inserisci a mano la spettanza di ogni persona; il goduto viene calcolato dal brogliaccio. *Copia spettanze dall'anno precedente*, a gennaio, riporta le spettanze dell'anno prima, solo dove mancano.
   * **Licenze: riepilogo anni**: residuo di ogni anno e residuo totale.

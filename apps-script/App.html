@@ -883,6 +883,8 @@ function vistaMilitari() {
     if (agg && document.getElementById('tab-mil')) { filtraMilitari(); return; }
     main('<div class="intestazione"><h1>Elenco personale</h1><div class="naviga"><input id="cerca" placeholder="cerca cognome, nome, incarico, impiego" oninput="filtraMilitari()">'
       + '<label class="check"><input type="checkbox" id="persi" onchange="filtraMilitari()"> mostra persi dalla forza</label>'
+      + '<button type="button" class="bottone" onclick="stampaElenco()">🖨 Stampa effettivi</button>'
+      + '<button type="button" class="bottone primario" hidden data-gsel="mil" data-testo="🖨 Stampa selezionati" onclick="stampaElenco(selezionati(\'mil\'))">🖨 Stampa selezionati</button>'
       + (puo('Amministratore') ? bottoneSel('mil', 'Elimina selezionati', 'eliminaMilitari') : '')
       + (puo('Operatore') ? '<button class="bottone primario" onclick="dialogoMilitare()">+ Nuovo militare</button>' : '') + '</div></div>'
       + '<table class="tabella" id="tab-mil"></table>');
@@ -894,13 +896,35 @@ function filtraMilitari() {
   var righe = MIL_CACHE.filter(function (m) {
     return (persi || m.stato !== 'PER') && (!q || (m.cognome + ' ' + m.nome + ' ' + m.incarico + ' ' + (m.impiego || '')).toUpperCase().indexOf(q) >= 0);
   });
-  var adm = puo('Amministratore');
-  document.getElementById('tab-mil').innerHTML = '<tr>' + (adm ? '<th>' + selTutti('mil') + '</th>' : '') + '<th>Grado</th><th>Cognome</th><th>Nome</th><th>Incarico</th><th>Impiego</th><th>Patenti</th><th>Telefono</th><th>Stato</th><th></th></tr>'
+  var giaScelti = selezionati('mil'); // la selezione resta anche cercando o filtrando
+  document.getElementById('tab-mil').innerHTML = '<tr><th>' + selTutti('mil') + '</th><th>Grado</th><th>Cognome</th><th>Nome</th><th>Incarico</th><th>Impiego</th><th>Patenti</th><th>Telefono</th><th>Stato</th><th></th></tr>'
     + (righe.map(function (m) {
-      return '<tr class="' + (m.stato === 'PER' ? 'spento' : '') + '">' + (adm ? '<td>' + sel('mil', m.id) + '</td>' : '') + '<td>' + esc(m.grado) + '</td><td><a href="#militare/' + esc(m.id) + '"><strong>' + esc(m.cognome) + '</strong></a></td><td>' + esc(m.nome)
+      return '<tr class="' + (m.stato === 'PER' ? 'spento' : '') + '"><td>' + sel('mil', m.id) + '</td><td>' + esc(m.grado) + '</td><td><a href="#militare/' + esc(m.id) + '"><strong>' + esc(m.cognome) + '</strong></a></td><td>' + esc(m.nome)
         + '</td><td>' + esc(m.incarico) + '</td><td>' + esc(m.impiego) + '</td><td>' + esc(m.patenti) + '</td><td>' + esc(m.telefono) + '</td><td>' + esc(STATI_MIL[m.stato] || m.stato) + '</td><td>'
         + (puo('Operatore') ? '<button class="link" onclick="dialogoMilitare(' + J(m.id) + ')">modifica</button>' : '') + '</td></tr>';
     }).join('') || '<tr><td colspan="10" class="vuoto">Nessun militare. Usa "Importa Excel" o "+ Nuovo militare".</td></tr>');
+  giaScelti.forEach(function (id) { var c = document.querySelector('input.sel[data-g="mil"][value="' + id.replace(/"/g, '') + '"]'); if (c) c.checked = true; });
+  contaSel('mil');
+}
+
+/** Stampa dell'elenco: senza ids tutto il personale effettivo, altrimenti solo i selezionati (nell'ordine dell'elenco, cioe' per grado). */
+function stampaElenco(ids) {
+  var lista = ids ? MIL_CACHE.filter(function (m) { return ids.indexOf(m.id) >= 0; }) : MIL_CACHE.filter(function (m) { return m.stato === 'EFF'; });
+  if (!lista.length) { avviso(ids ? 'Nessun militare selezionato' : 'Nessun militare effettivo', true); return; }
+  var titolo = ids ? 'Elenco del personale' : 'Elenco del personale effettivo';
+  document.querySelectorAll('.doc-temporanea').forEach(function (x) { x.remove(); }); // stampa precedente
+  var doc = document.createElement('div');
+  doc.className = 'doc-stampa doc-temporanea'; // invisibile sullo schermo, compare solo in stampa
+  doc.innerHTML = '<div class="doc"><h2>' + titolo + '</h2><p class="sotto">Aggiornato al ' + it(oggi()) + ' - ' + lista.length + ' militari</p>'
+    + '<table><tr><th class="n">N.</th><th>Grado</th><th>Cognome</th><th>Nome</th><th>Incarico</th><th>Impiego</th></tr>'
+    + lista.map(function (m, i) {
+      return '<tr><td class="n">' + (i + 1) + '</td><td>' + esc(m.grado) + '</td><td><strong>' + esc(m.cognome) + '</strong></td><td>' + esc(m.nome) + '</td><td>' + esc(m.incarico) + '</td><td>' + esc(m.impiego) + '</td></tr>';
+    }).join('') + '</table></div>';
+  document.getElementById('main').appendChild(doc);
+  document.body.classList.add('stampa-doc');
+  var fine = function () { doc.remove(); if ((location.hash || '').indexOf('#stampe') !== 0) document.body.classList.remove('stampa-doc'); window.removeEventListener('afterprint', fine); };
+  window.addEventListener('afterprint', fine);
+  window.print();
 }
 
 function dialogoMilitare(id) {

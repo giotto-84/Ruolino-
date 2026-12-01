@@ -65,7 +65,7 @@ Le pagine già viste si aprono subito e si aggiornano da sole in sottofondo.
   * Dopo ogni modifica, per 12 secondi compare **Annulla**: rimette le caselle com'erano, compreso lo smonto delle guardie.
   * Senza codice scelto, il tocco apre il dettaglio della casella, con località, ore e note: lì puoi aggiungere, modificare o eliminare i codici.
   * *Periodo* inserisce o cancella un codice su più giorni e più militari. *Esporta Excel* salva il mese su Drive, nella cartella `Esportazioni`.
-* **Scheda militare**: si apre toccando un nome, ovunque nel programma. *Indietro*, in alto, riporta alla pagina da cui l'hai aperta. Contiene:
+* **Scheda militare**: si apre toccando un nome, ovunque nel programma. *Indietro*, in alto, riporta alla pagina da cui l'hai aperta. *Precedente* e *Successivo* passano al militare prima o dopo, nell'ordine dell'elenco, senza tornare alla lista. Contiene:
   * le azioni rapide *Metti in licenza*, *Registra PEFO*, *Inserisci periodo*, *Congedo*, *Vedi il suo mese* (apre il brogliaccio con la sua riga evidenziata) e *Chiama*;
   * il calendario del mese in corso, i servizi dell'anno, le licenze e le scadenze;
   * il **documento militare (CMD)**: numero, ente di rilascio, data di rilascio e di scadenza. Si inserisce con *Modifica anagrafica*. La scadenza è in rosso se il documento è scaduto e in giallo se scade entro 90 giorni.
@@ -89,7 +89,8 @@ Le pagine già viste si aprono subito e si aggiornano da sole in sottofondo.
 * **Scadenze**: clicca su una casella per registrare o rinnovare (*rinnova*). Nel modulo puoi **allegare un PDF o una foto**: il file finisce su Drive in `Documenti` e *doc* lo scarica.
 * **Dati della forza → Stampa**: foglio A4 con riepilogo e situazione nominativa di tutto il personale.
 * **Altro**: Configurazione, Importa Excel, Utenti, Registro, la cartella su Drive e Cambia password. Ognuno vede solo le voci del proprio ruolo.
-  * **Configurazione**: codici con colori, tipi di scadenza, contatori, gradi, orario, *Backup ora*. In *Codici e colori → Colori per famiglia* puoi dare a ogni categoria di codici la sua tinta: assenze nei rossi, servizi nei gialli, fuori sede nei verdi, attività nei blu. Prima di applicarli vedi l'anteprima e scegli le famiglie da ricolorare.
+  * **Configurazione**: codici con colori, tipi di scadenza, contatori, gradi, orario, *Backup ora*.
+    Un codice si può eliminare anche se è già inserito nel brogliaccio: il programma dice in quante caselle è usato e, dopo la conferma, cancella anche quelle caselle e gli RC di smonto messi in automatico. Per tenere lo storico, invece, basta disattivarlo.
   * **Archivio anni**: sposta in un Foglio separato il brogliaccio di un anno chiuso. L'anno resta consultabile e i residui non cambiano.
 * Dopo **30 minuti di inattività** l'app chiude la sessione. Assegnare una nuova password chiude le sessioni aperte di quell'utente.
 * **Password dimenticata:** l'amministratore seleziona l'utente in *Utenti* e preme **Nuova password provvisoria**.
@@ -116,6 +117,7 @@ Il link resta lo stesso.
 
 | Versione | Data | Novità |
 |---|---|---|
+| 2.6 | 01/12/2026 | Precedente/Successivo nella scheda militare. Eliminazione dei codici anche se usati nel brogliaccio (con le caselle). Tolto "Colori per famiglia". Colonne più equilibrate nelle stampe (ordine dei servizi e riepilogo mensile). |
 | 2.5 | 01/12/2026 | Pulsante *Indietro* nella scheda militare. Documento militare (CMD) nell'anagrafica. Tolte le icone: al loro posto ci sono parole (Menu, Cerca, Password, Chiudi...). |
 | 2.4 | 30/11/2026 | Colonna Goduto più pulita: tolta la scritta "da anni prec." (resta nel suggerimento al passaggio del mouse). |
 | 2.3 | 30/11/2026 | Licenze e recuperi si scalano prima dal residuo degli anni precedenti. Numero di versione visibile nel programma. |

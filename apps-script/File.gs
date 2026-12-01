@@ -265,6 +265,8 @@ var NOMI_SETT_ = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
 var STILE_STAMPA_ = '<style>'
   + '.doc{font:11px Arial,sans-serif;color:#000}.doc h2{font-size:16px;margin:0 0 2px}.doc h3{font-size:13px;margin:14px 0 4px}'
   + '.doc .sotto{color:#444;margin:0 0 10px}.doc table{border-collapse:collapse;width:100%;margin-bottom:6px}'
+  + '.doc table.fissa{table-layout:fixed}.doc table.stretta{width:auto}.doc table.stretta td,.doc table.stretta th{padding:2px 10px}'
+  + '.doc td,.doc th{word-wrap:break-word}'
   + '.doc th,.doc td{border:1px solid #888;padding:3px 4px;vertical-align:top;text-align:left}.doc th{background:#e6e9e3}'
   + '.doc td.n,.doc th.n{text-align:center}.doc .fest{background:#eee}.doc .cod{display:inline-block;padding:0 4px;border:1px solid #999;border-radius:3px;font-weight:bold;font-size:10px}'
   + '.doc .piede{margin-top:14px;color:#555;font-size:9px}.doc .vuoto{color:#999}</style>';
@@ -318,6 +320,8 @@ function stampaServizi_(d, codici) {
       return escS_(nomeBreve_(v.m)) + (conCodice ? ' <small>(' + escS_(v.c + (v.l ? ' ' + v.l : '')) + ')</small>' : (v.l ? ' <small>' + escS_(v.l) + '</small>' : ''));
     }).join('<br>');
   };
+  // stesse larghezze nelle due tabelle: colonna dei nomi stretta, sette giorni uguali
+  var colonne = '<colgroup><col style="width:13%">' + giorni.map(function () { return '<col style="width:12.4%">'; }).join('') + '</colgroup>';
   var testa = '<tr><th>Servizio</th>' + giorni.map(function (g) {
     return '<th class="n' + (festivo_(g) ? ' fest' : '') + '">' + NOMI_SETT_[parseData_(g).getUTCDay()] + ' ' + dataIt_(g).slice(0, 5) + '</th>';
   }).join('') + '</tr>';
@@ -332,7 +336,7 @@ function stampaServizi_(d, codici) {
   return {
     titolo: titolo,
     html: '<h2>Ordine dei servizi</h2><p class="sotto">Settimana da lunedi\' ' + dataIt_(lun) + ' a domenica ' + dataIt_(dom) + '</p>'
-      + '<table>' + testa + (righe || '') + '</table><h3>Fuori sede e assenti</h3><table>' + testa.replace('Servizio', '') + altro + '</table>'
+      + '<table class="fissa">' + colonne + testa + (righe || '') + '</table><h3>Fuori sede e assenti</h3><table class="fissa">' + colonne + testa.replace('Servizio', '') + altro + '</table>'
   };
 }
 
@@ -404,9 +408,9 @@ function stampaMese_(d, codici) {
       + '<p class="sotto">Forza al ' + dataIt_(dal) + ': <strong>' + inizio + '</strong> &nbsp; Forza al ' + dataIt_(al) + ': <strong>' + fine + '</strong>'
       + (entrati.length ? ' &nbsp; Entrati: ' + entrati.map(function (m) { return escS_(nomeBreve_(m)) + ' (' + dataIt_(m.data_ingresso).slice(0, 5) + ')'; }).join(', ') : '')
       + (usciti.length ? ' &nbsp; Usciti: ' + usciti.map(function (m) { return escS_(nomeBreve_(m)) + ' (' + dataIt_(m.data_uscita).slice(0, 5) + ')'; }).join(', ') : '') + '</p>'
-      + '<h3>Impieghi del personale</h3><table><tr><th>Militare</th><th class="n">Servizi</th><th class="n">Giorni fuori sede</th><th class="n">Giorni di assenza</th><th>Dettaglio (giorni del mese)</th></tr>'
+      + '<h3>Impieghi del personale</h3><table class="fissa"><colgroup><col style="width:24%"><col style="width:6%"><col style="width:7%"><col style="width:7%"><col></colgroup><tr><th>Militare</th><th class="n">Servizi</th><th class="n">Fuori sede (gg)</th><th class="n">Assenze (gg)</th><th>Dettaglio (giorni del mese)</th></tr>'
       + (righeM || '<tr><td colspan="5" class="vuoto">Nessun militare in forza.</td></tr>') + '</table>'
-      + '<h3>Situazione giorno per giorno</h3><table><tr><th>Giorno</th><th class="n">Forza</th><th class="n">Presenti in sede</th><th class="n">Di servizio</th><th class="n">Fuori sede</th><th class="n">Assenti</th></tr>' + righeG + '</table>'
+      + '<h3>Situazione giorno per giorno</h3><table class="stretta"><tr><th>Giorno</th><th class="n">Forza</th><th class="n">Presenti in sede</th><th class="n">Di servizio</th><th class="n">Fuori sede</th><th class="n">Assenti</th></tr>' + righeG + '</table>'
       + '<p class="piede">Gli smonti (RC il giorno dopo una guardia, Udp o Gdg) sono nel dettaglio ma non contano come giorni di assenza. Nella situazione giorno per giorno sono tra gli assenti, come in Dati della forza. Sabato, domenica e festivi: in sede conta solo chi ha un servizio o un\'attivita\'.</p>'
   };
 }

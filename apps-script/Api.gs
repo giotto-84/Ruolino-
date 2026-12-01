@@ -11,7 +11,7 @@
  */
 
 /** Numero di versione del programma: va aumentato a ogni aggiornamento (elenco delle versioni nel LEGGIMI). */
-var VERSIONE = '2.5';
+var VERSIONE = '2.6';
 var DATA_VERSIONE = '01/12/2026';
 
 function doGet() {
@@ -756,19 +756,6 @@ function celleSalva_(d, utente) {
   return { celle: celle, errori: errori, perdeForza: perde };
 }
 
-/** Colori per famiglia: colori = {codice: [sfondo, testo]} */
-function codiciColori_(d) {
-  var colori = d.colori || {}, n = 0, ok = /^#[0-9a-fA-F]{6}$/;
-  var righe = leggi_('Codici').map(function (c) {
-    var v = colori[c.codice];
-    if (v && ok.test(v[0]) && ok.test(v[1])) { c.colore_sfondo = v[0]; c.colore_testo = v[1]; n++; }
-    return c;
-  });
-  if (n) riscrivi_('Codici', righe);
-  registra_('Colori dei codici cambiati per famiglia (' + n + ' codici)');
-  return n;
-}
-
 function cellaElimina_(d) {
   verificaNonArchiviato_(d.data);
   var m = militareDa_(d.militare_id);
@@ -1244,6 +1231,20 @@ function rinomina_(tab, vecchio, nuovo) {
   });
 }
 
+/**
+ * Elimina codici anche se usati nel brogliaccio: la prima chiamata restituisce quante caselle li usano
+ * (daConfermare), la seconda con conInserimenti = true elimina codici e caselle (con i relativi smonti).
+ */
+function eliminaCodici_(valori, conInserimenti) {
+  var conta = {};
+  leggi_('Impieghi').forEach(function (i) { if (valori.indexOf(i.codice) >= 0) conta[i.codice] = (conta[i.codice] || 0) + 1; });
+  if (Object.keys(conta).length && !conInserimenti) return { daConfermare: conta };
+  var tolti = Object.keys(conta).length ? eliminaImpieghi_(function (i) { return valori.indexOf(i.codice) >= 0; }) : 0;
+  elimina_('Codici', function (r) { return valori.indexOf(r.codice) >= 0; });
+  registra_('Configurazione Codici: eliminati ' + valori.join(', ') + (tolti ? ' e ' + tolti + ' caselle del brogliaccio che li usavano' : ''));
+  return { eliminati: valori, usati: [], caselle: tolti };
+}
+
 function configElimina_(d) {
   var tab = d.tabella, chiave = CHIAVI_CONFIG[tab];
   var valori = elenco_(d, 'valore', 'valori');
@@ -1254,6 +1255,7 @@ function configElimina_(d) {
     Gradi: function (v) { return leggi_('Militari').some(function (m) { return m.grado === v; }); }
   }[tab];
   if (!usi) throw new Error('Tabella non valida');
+  if (tab === 'Codici') return eliminaCodici_(valori, d.conInserimenti);
   var usati = valori.filter(usi), liberi = valori.filter(function (v) { return usati.indexOf(v) < 0; });
   if (!liberi.length) throw new Error((usati.length > 1 ? 'Sono' : 'E\'') + ' gia\' in uso, non si possono eliminare (si possono disattivare o rinominare): ' + usati.join(', '));
   elimina_(tab, function (r) { return liberi.indexOf(r[chiave]) >= 0; });
@@ -1323,7 +1325,6 @@ var AZIONI = {
   cellaSalva: { ruolo: 'Operatore', fn: cellaSalva_ },
   cellaElimina: { ruolo: 'Operatore', fn: cellaElimina_ },
   celleSalva: { ruolo: 'Operatore', fn: celleSalva_ },
-  codiciColori: { ruolo: 'Amministratore', fn: codiciColori_ },
   celleRipristina: { ruolo: 'Operatore', fn: celleRipristina_ },
   periodo: { ruolo: 'Operatore', fn: periodo_ },
   periodoElimina: { ruolo: 'Operatore', fn: periodoElimina_ },

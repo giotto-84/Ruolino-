@@ -55,20 +55,21 @@ Si entra con **nome utente e password del Ruolino**, senza bisogno di un account
 
 ## Uso
 
-Il menu ha sei voci: **Dati della forza**, **Brogliaccio**, **Elenco personale**, **Statistiche**, **Scadenze** e **⚙ Altro**.
-In alto c'è la **ricerca veloce**: sul telefono si apre con la 🔍. Scrivi parte del cognome, del nome, dell'incarico o dell'impiego e tocca il risultato per aprire la scheda; Invio apre il primo.
+Il menu ha sei voci: **Dati della forza**, **Brogliaccio**, **Elenco personale**, **Statistiche**, **Scadenze** e **Altro**.
+In alto c'è la **ricerca veloce**: sul telefono si apre con il pulsante *Cerca*. Scrivi parte del cognome, del nome, dell'incarico o dell'impiego e tocca il risultato per aprire la scheda; Invio apre il primo.
 Le pagine già viste si aprono subito e si aggiornano da sole in sottofondo.
 
 * **Brogliaccio** (il mese, anche sul telefono):
-  * Tocca uno dei **pulsanti colorati** dei codici più usati, o scegli il codice da *Altro…*, poi tocca le caselle. Sul computer puoi anche trascinare. *✖ Cancella* svuota le caselle toccate.
+  * Tocca uno dei **pulsanti colorati** dei codici più usati, o scegli il codice da *Altro…*, poi tocca le caselle. Sul computer puoi anche trascinare. *Cancella* svuota le caselle toccate.
   * I tocchi fatti in rapida successione partono insieme in un unico salvataggio. Se una casella non viene accettata (per esempio una GUARDIA B di lunedì), torna com'era e compare un avviso.
   * Dopo ogni modifica, per 12 secondi compare **Annulla**: rimette le caselle com'erano, compreso lo smonto delle guardie.
   * Senza codice scelto, il tocco apre il dettaglio della casella, con località, ore e note: lì puoi aggiungere, modificare o eliminare i codici.
   * *Periodo* inserisce o cancella un codice su più giorni e più militari. *Esporta Excel* salva il mese su Drive, nella cartella `Esportazioni`.
-* **Scheda militare**: si apre toccando un nome, ovunque nel programma. Contiene:
+* **Scheda militare**: si apre toccando un nome, ovunque nel programma. *Indietro*, in alto, riporta alla pagina da cui l'hai aperta. Contiene:
   * le azioni rapide *Metti in licenza*, *Registra PEFO*, *Inserisci periodo*, *Congedo*, *Vedi il suo mese* (apre il brogliaccio con la sua riga evidenziata) e *Chiama*;
-  * il calendario del mese in corso, i servizi dell'anno, le licenze e le scadenze.
-* **Elenco personale**: *🖨 Stampa effettivi* stampa la lista di tutto il personale effettivo, in ordine di grado. Spunta le caselle a sinistra e usa *🖨 Stampa selezionati* per stampare solo quelli. La selezione resta anche se cerchi o filtri. La stampa riporta grado, cognome, nome, incarico e impiego.
+  * il calendario del mese in corso, i servizi dell'anno, le licenze e le scadenze;
+  * il **documento militare (CMD)**: numero, ente di rilascio, data di rilascio e di scadenza. Si inserisce con *Modifica anagrafica*. La scadenza è in rosso se il documento è scaduto e in giallo se scade entro 90 giorni.
+* **Elenco personale**: *Stampa effettivi* stampa la lista di tutto il personale effettivo, in ordine di grado. Spunta le caselle a sinistra e usa *Stampa selezionati* per stampare solo quelli. La selezione resta anche se cerchi o filtri. La stampa riporta grado, cognome, nome, incarico e impiego.
 * **Statistiche**:
   * **Licenze dell'anno**: inserisci a mano la spettanza di ogni persona; il goduto viene calcolato dal brogliaccio.
     Licenze e ore di recupero godute si scalano **prima dal residuo degli anni precedenti** (dal più vecchio), poi dalla spettanza dell'anno.
@@ -85,17 +86,17 @@ Le pagine già viste si aprono subito e si aggiornano da sole in sottofondo.
 * **RC e RC FEST**:
   * **RC** (recupero compensativo) scala le *Ore di recupero* secondo l'orario: lun-gio 8 ore, ven 4 ore, sabato, domenica e festivi 0 (modificabile in *Configurazione → Orario di lavoro*). L'RC del giorno dopo un servizio (guardie, Udp, Gdg) è lo smonto e non scala ore.
   * **RC FEST** (recupero festivo) vale un giorno intero di assenza e non scala ore. Il programma non permette di metterlo il giorno dopo un servizio, perché lì spetta lo smonto.
-* **Scadenze**: clicca su una casella per registrare o rinnovare (↻). Nel modulo puoi **allegare un PDF o una foto**: il file finisce su Drive in `Documenti` e la graffetta 📎 lo scarica.
+* **Scadenze**: clicca su una casella per registrare o rinnovare (*rinnova*). Nel modulo puoi **allegare un PDF o una foto**: il file finisce su Drive in `Documenti` e *doc* lo scarica.
 * **Dati della forza → Stampa**: foglio A4 con riepilogo e situazione nominativa di tutto il personale.
-* **⚙ Altro**: Configurazione, Importa Excel, Utenti, Registro, la cartella su Drive e Cambia password. Ognuno vede solo le voci del proprio ruolo.
-  * **Configurazione**: codici con colori, tipi di scadenza, contatori, gradi, orario, *Backup ora*. In *Codici e colori → 🎨 Colori per famiglia* puoi dare a ogni categoria di codici la sua tinta: assenze nei rossi, servizi nei gialli, fuori sede nei verdi, attività nei blu. Prima di applicarli vedi l'anteprima e scegli le famiglie da ricolorare.
+* **Altro**: Configurazione, Importa Excel, Utenti, Registro, la cartella su Drive e Cambia password. Ognuno vede solo le voci del proprio ruolo.
+  * **Configurazione**: codici con colori, tipi di scadenza, contatori, gradi, orario, *Backup ora*. In *Codici e colori → Colori per famiglia* puoi dare a ogni categoria di codici la sua tinta: assenze nei rossi, servizi nei gialli, fuori sede nei verdi, attività nei blu. Prima di applicarli vedi l'anteprima e scegli le famiglie da ricolorare.
   * **Archivio anni**: sposta in un Foglio separato il brogliaccio di un anno chiuso. L'anno resta consultabile e i residui non cambiano.
 * Dopo **30 minuti di inattività** l'app chiude la sessione. Assegnare una nuova password chiude le sessioni aperte di quell'utente.
 * **Password dimenticata:** l'amministratore seleziona l'utente in *Utenti* e preme **Nuova password provvisoria**.
 
 ## Aggiornare il programma
 
-Il numero di versione si vede accanto al logo, nella pagina di accesso e in *⚙ Altro*. Dopo un aggiornamento controlla che sia cambiato.
+Il numero di versione si vede accanto al logo, nella pagina di accesso e in *Altro*. Dopo un aggiornamento controlla che sia cambiato.
 
 Quando cambia il codice: incolla i file aggiornati nell'editor, poi
 *Esegui il deployment → Gestisci deployment → modifica (matita) → Versione: Nuova versione → Esegui il deployment*.
@@ -115,6 +116,7 @@ Il link resta lo stesso.
 
 | Versione | Data | Novità |
 |---|---|---|
+| 2.5 | 01/12/2026 | Pulsante *Indietro* nella scheda militare. Documento militare (CMD) nell'anagrafica. Tolte le icone: al loro posto ci sono parole (Menu, Cerca, Password, Chiudi...). |
 | 2.4 | 30/11/2026 | Colonna Goduto più pulita: tolta la scritta "da anni prec." (resta nel suggerimento al passaggio del mouse). |
 | 2.3 | 30/11/2026 | Licenze e recuperi si scalano prima dal residuo degli anni precedenti. Numero di versione visibile nel programma. |
 | 2.2 | 30/11/2026 | Stampa dell'elenco del personale (effettivi o selezionati). |

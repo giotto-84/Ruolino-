@@ -6,7 +6,7 @@
 </head>
 <body data-versione="<?= VERSIONE ?>" data-data-versione="<?= DATA_VERSIONE ?>">
 <header class="barra">
-  <button class="hamburger" onclick="apriMenu()" aria-label="Menu">☰</button>
+  <button class="hamburger" onclick="apriMenu()" aria-label="Menu">Menu</button>
   <a class="logo" href="#situazione">RUOLINO <small class="versione">v<?= VERSIONE ?></small></a>
   <span id="pagina-attuale"></span>
   <nav id="menu"></nav>
@@ -14,7 +14,7 @@
 </header>
 <main id="main"><p class="vuoto">Caricamento...</p></main>
 <div id="avvisi"></div>
-<dialog id="dlg"><button class="dlg-chiudi" onclick="chiudiDialogo()">✕</button><div id="dlg-corpo"></div></dialog>
+<dialog id="dlg"><button class="dlg-chiudi" onclick="chiudiDialogo()">Chiudi</button><div id="dlg-corpo"></div></dialog>
 <div id="attesa" hidden><div>Attendere...</div></div>
 <?!= include('App'); ?>
 </body>

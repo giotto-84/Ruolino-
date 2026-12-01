@@ -6,7 +6,8 @@
 
 var TABELLE = {
   Militari: ['id', 'grado', 'cognome', 'nome', 'incarico', 'patenti', 'telefono', 'stato',
-    'data_ingresso', 'data_uscita', 'ordine', 'note', 'impiego'],
+    'data_ingresso', 'data_uscita', 'ordine', 'note', 'impiego',
+    'cmd_numero', 'cmd_ente', 'cmd_rilascio', 'cmd_scadenza'],
   Impieghi: ['id', 'militare_id', 'data', 'codice', 'localita', 'quantita', 'note',
     'modificato_da', 'modificato_il'],
   Codici: ['codice', 'descrizione', 'categoria', 'colore_sfondo', 'colore_testo', 'presente_in_sede',

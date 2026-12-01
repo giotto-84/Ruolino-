@@ -11,8 +11,8 @@
  */
 
 /** Numero di versione del programma: va aumentato a ogni aggiornamento (elenco delle versioni nel LEGGIMI). */
-var VERSIONE = '2.4';
-var DATA_VERSIONE = '30/11/2026';
+var VERSIONE = '2.5';
+var DATA_VERSIONE = '01/12/2026';
 
 function doGet() {
   var pagina = HtmlService.createTemplateFromFile('Index').evaluate()
@@ -856,6 +856,12 @@ function militareSalva_(d) {
   TABELLE.Militari.forEach(function (c) { if (c !== 'id' && d[c] !== undefined) campi[c] = String(d[c]).trim(); });
   campi.cognome = campi.cognome.toUpperCase();
   if (campi.nome) campi.nome = campi.nome.toUpperCase();
+  ['cmd_rilascio', 'cmd_scadenza'].forEach(function (c) {
+    if (campi[c] && !dataValida_(campi[c])) throw new Error('Data del documento militare non valida');
+  });
+  if (campi.cmd_rilascio && campi.cmd_scadenza && campi.cmd_scadenza < campi.cmd_rilascio) throw new Error('La scadenza del documento militare e\' precedente al rilascio');
+  if (campi.cmd_numero) campi.cmd_numero = campi.cmd_numero.toUpperCase();
+  if (campi.cmd_ente) campi.cmd_ente = campi.cmd_ente.toUpperCase();
   if (d.id) {
     var m = militareDa_(d.id);
     Object.keys(campi).forEach(function (k) { m[k] = campi[k]; });

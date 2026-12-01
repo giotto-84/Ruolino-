@@ -150,6 +150,7 @@ function modulo(titolo, campi, pulsanti) {
   var h = '<h2>' + esc(titolo) + '</h2><form id="modulo" onsubmit="return false">';
   campi.forEach(function (c) {
     var t = c.t || 'text', v = c.v === undefined || c.v === null ? '' : c.v, id = 'f_' + c.n;
+    if (t === 'titolo') { h += '<h3 class="titolo-sezione">' + esc(c.l) + '</h3>'; return; }
     h += '<div class="campo">';
     if (t === 'checkbox') {
       h += '<label class="check"><input type="checkbox" name="' + c.n + '"' + (si(v) || v === true ? ' checked' : '') + '> ' + esc(c.l) + '</label>';
@@ -277,8 +278,8 @@ function entra() {
     UTENTE = r.utente; LIVELLO = LIVELLI[UTENTE.ruolo] || 0;
     impostaConfig(r.config);
     document.getElementById('utente').innerHTML = '<span title="' + esc(UTENTE.email) + '">' + esc(UTENTE.nome || UTENTE.email) + '</span> <span class="badge">' + esc(UTENTE.ruolo) + '</span>'
-      + ' <button class="link" onclick="dialogoCambiaPassword()" title="Cambia password">🔑</button> <button class="link" onclick="esci()">Esci</button>';
-    var voci = [['situazione', 'Dati della forza'], ['ruolino', 'Brogliaccio'], ['militari', 'Elenco personale'], ['licenze', 'Statistiche'], ['scadenze', 'Scadenze'], ['impostazioni', '⚙ Altro']];
+      + ' <button class="link" onclick="dialogoCambiaPassword()" title="Cambia password">Password</button> <button class="link" onclick="esci()">Esci</button>';
+    var voci = [['situazione', 'Dati della forza'], ['ruolino', 'Brogliaccio'], ['militari', 'Elenco personale'], ['licenze', 'Statistiche'], ['scadenze', 'Scadenze'], ['impostazioni', 'Altro']];
     document.getElementById('menu').innerHTML = voci.map(function (v) { return '<a href="#' + v[0] + '" data-r="' + v[0] + '" onclick="chiudiMenu()">' + v[1] + '</a>'; }).join('');
     preparaRicerca();
     if (!MENU_COLLEGATO) { window.addEventListener('hashchange', instrada); MENU_COLLEGATO = true; }
@@ -300,6 +301,7 @@ function apriMenu() { document.body.classList.toggle('menu-aperto'); }
 function chiudiMenu() { document.body.classList.remove('menu-aperto'); }
 
 function instrada() {
+  PASSI++;
   if (typeof CODA !== 'undefined' && CODA.ops.length) inviaCoda();
   var p = (location.hash.replace(/^#/, '') || 'situazione').split('/');
   chiudiMenu();
@@ -321,14 +323,14 @@ var TITOLI_PAGINA = { situazione: 'Dati della forza', ruolino: 'Brogliaccio', mi
   impostazioni: 'Altro', config: 'Configurazione', importa: 'Importa Excel', utenti: 'Utenti', registro: 'Registro' };
 
 function vistaImpostazioni() {
-  var voci = [['#config', '⚙️', 'Configurazione', 'Codici e colori, tipi di scadenza, contatori, gradi, orario, archivio']];
-  if (puo('Amministratore')) voci.push(['#importa', '📥', 'Importa Excel', 'Carica un brogliaccio .xlsx'], ['#utenti', '👥', 'Utenti', 'Accessi, ruoli e password']);
-  if (puo('Operatore')) voci.push(['#registro', '📜', 'Registro', 'Chi ha modificato cosa e quando']);
+  var voci = [['#config', '', 'Configurazione', 'Codici e colori, tipi di scadenza, contatori, gradi, orario, archivio']];
+  if (puo('Amministratore')) voci.push(['#importa', '', 'Importa Excel', 'Carica un brogliaccio .xlsx'], ['#utenti', '', 'Utenti', 'Accessi, ruoli e password']);
+  if (puo('Operatore')) voci.push(['#registro', '', 'Registro', 'Chi ha modificato cosa e quando']);
   var h = '<h1>Altro</h1><div class="tessere">' + voci.map(function (v) {
-    return '<a class="tessera" href="' + v[0] + '"><span class="tessera-icona">' + v[1] + '</span><strong>' + v[2] + '</strong><small>' + v[3] + '</small></a>';
+    return '<a class="tessera" href="' + v[0] + '"><strong>' + v[2] + '</strong><small>' + v[3] + '</small></a>';
   }).join('')
-    + (CFG.cartellaUrl ? '<a class="tessera" href="' + esc(CFG.cartellaUrl) + '" target="_blank"><span class="tessera-icona">📁</span><strong>Cartella su Drive ↗</strong><small>Documenti, esportazioni e backup</small></a>' : '')
-    + '<a class="tessera" href="javascript:dialogoCambiaPassword()"><span class="tessera-icona">🔑</span><strong>Cambia password</strong><small>La tua password di accesso</small></a></div>'
+    + (CFG.cartellaUrl ? '<a class="tessera" href="' + esc(CFG.cartellaUrl) + '" target="_blank"><strong>Cartella su Drive</strong><small>Documenti, esportazioni e backup</small></a>' : '')
+    + '<a class="tessera" href="javascript:dialogoCambiaPassword()"><strong>Cambia password</strong><small>La tua password di accesso</small></a></div>'
     + '<p class="aiuto">Ruolino versione <strong>' + esc(document.body.dataset.versione || '') + '</strong> del ' + esc(document.body.dataset.dataVersione || '') + '</p>';
   main(h);
 }
@@ -338,7 +340,7 @@ function preparaRicerca() {
   if (document.getElementById('cerca-rapida')) return;
   var box = document.createElement('div');
   box.id = 'cerca-rapida';
-  box.innerHTML = '<button type="button" class="cerca-apri" aria-label="Cerca" onclick="apriRicerca()">🔍</button>'
+  box.innerHTML = '<button type="button" class="cerca-apri" aria-label="Cerca" onclick="apriRicerca()">Cerca</button>'
     + '<input id="cerca-q" type="search" placeholder="Cerca militare…" autocomplete="off" oninput="cercaRapida()" onkeydown="tastoRicerca(event)" onfocus="cercaRapida()">'
     + '<div id="cerca-esiti" hidden></div>';
   var u = document.getElementById('utente');
@@ -523,7 +525,7 @@ function htmlBarraCodici() {
       var l = CFG.codiciAttivi.filter(function (k) { return (CATEGORIE[k.categoria] ? k.categoria : 'ALT') === f; });
       return l.length ? '<optgroup label="' + esc(CATEGORIE[f]) + '">' + l.map(function (k) { return '<option value="' + esc(k.codice) + '">' + esc(k.codice + (k.descrizione ? ' - ' + k.descrizione : '')) + '</option>'; }).join('') + '</optgroup>' : '';
     }).join('') + '</select>'
-    + '<button type="button" class="cod-btn cancella" data-cod="__cancella" onclick="sceltaCodice(\'__cancella\')">✖ Cancella</button>'
+    + '<button type="button" class="cod-btn cancella" data-cod="__cancella" onclick="sceltaCodice(\'__cancella\')">Cancella</button>'
     + '<div class="barra-opzioni"><input id="pn-loc" placeholder="localita\' (facoltativa)" value="' + esc(PENNELLO.loc) + '" oninput="PENNELLO.loc=this.value">'
     + '<label class="check"><input type="checkbox" id="pn-sost"' + (PENNELLO.sost ? ' checked' : '') + ' onchange="PENNELLO.sost=this.checked"> sostituisci i codici gia\' presenti</label></div>'
     + '<div class="aiuto" id="pn-aiuto"></div>'
@@ -736,7 +738,7 @@ function dialogoCella(mId, data) {
       + (lista.length && mod ? '<tr><th>' + selTutti('voci') + '</th><th>Codice</th><th>Quantita\'</th><th>Note</th><th class="col-mod">Modificato</th><th></th></tr>' : '')
       + (lista.map(function (i) {
         return '<tr>' + (mod ? '<td>' + sel('voci', i.id) + '</td>' : '') + '<td>' + etichetta(i.c, i.l) + '</td><td>' + esc(num(i.q)) + '</td><td>' + esc(i.n) + '</td><td class="piccolo col-mod">' + esc((i.da || '') + ' ' + (i.il || '')) + '</td>'
-          + (mod ? '<td><button class="bottone" onclick="modificaVoce(' + J(i.id) + ')">✎ Modifica</button></td>' : '') + '</tr>';
+          + (mod ? '<td><button class="bottone" onclick="modificaVoce(' + J(i.id) + ')">Modifica</button></td>' : '') + '</tr>';
       }).join('') || '<tr><td class="vuoto">Nessun codice inserito.</td></tr>') + '</table>'
       + (mod && lista.length ? '<p>' + bottoneSel('voci', 'Elimina selezionati', 'eliminaVoci') + '</p>' : '');
     if (mod) {
@@ -884,8 +886,8 @@ function vistaMilitari() {
     if (agg && document.getElementById('tab-mil')) { filtraMilitari(); return; }
     main('<div class="intestazione"><h1>Elenco personale</h1><div class="naviga"><input id="cerca" placeholder="cerca cognome, nome, incarico, impiego" oninput="filtraMilitari()">'
       + '<label class="check"><input type="checkbox" id="persi" onchange="filtraMilitari()"> mostra persi dalla forza</label>'
-      + '<button type="button" class="bottone" onclick="stampaElenco()">🖨 Stampa effettivi</button>'
-      + '<button type="button" class="bottone primario" hidden data-gsel="mil" data-testo="🖨 Stampa selezionati" onclick="stampaElenco(selezionati(\'mil\'))">🖨 Stampa selezionati</button>'
+      + '<button type="button" class="bottone" onclick="stampaElenco()">Stampa effettivi</button>'
+      + '<button type="button" class="bottone primario" hidden data-gsel="mil" data-testo="Stampa selezionati" onclick="stampaElenco(selezionati(\'mil\'))">Stampa selezionati</button>'
       + (puo('Amministratore') ? bottoneSel('mil', 'Elimina selezionati', 'eliminaMilitari') : '')
       + (puo('Operatore') ? '<button class="bottone primario" onclick="dialogoMilitare()">+ Nuovo militare</button>' : '') + '</div></div>'
       + '<table class="tabella" id="tab-mil"></table>');
@@ -941,7 +943,12 @@ function dialogoMilitare(id) {
     { n: 'data_ingresso', l: 'In forza dal', t: 'date', v: m.data_ingresso },
     { n: 'data_uscita', l: 'Perso dalla forza il', t: 'date', v: m.data_uscita, aiuto: "Ultimo giorno in forza: dopo questa data non compare piu' nel brogliaccio." },
     { n: 'ordine', l: 'Posizione tra i pari grado', t: 'number', v: m.ordine, aiuto: "L'elenco e' ordinato per grado; questo numero decide l'ordine tra militari dello stesso grado (vuoto = in fondo, in ordine alfabetico)." },
-    { n: 'note', l: 'Note', t: 'textarea', v: m.note }
+    { n: 'note', l: 'Note', t: 'textarea', v: m.note },
+    { t: 'titolo', l: 'Documento militare (CMD)' },
+    { n: 'cmd_numero', l: 'Numero', v: m.cmd_numero },
+    { n: 'cmd_ente', l: 'Ente di rilascio', v: m.cmd_ente },
+    { n: 'cmd_rilascio', l: 'Data di rilascio', t: 'date', v: m.cmd_rilascio },
+    { n: 'cmd_scadenza', l: 'Data di scadenza', t: 'date', v: m.cmd_scadenza }
   ], '<button class="primario" id="salva">Salva</button> <button type="button" onclick="chiudiDialogo()">Annulla</button>'
     + (id && puo('Amministratore') ? ' <button type="button" class="pericolo" onclick="eliminaMilitari([' + J(id) + '])">Elimina</button>' : '')));
   alSalva(function (d) {
@@ -956,17 +963,39 @@ function eliminaMilitari(ids) {
   api('militareElimina', { ids: ids }).then(function (n) { chiudiDialogo(); avviso('Eliminati ' + n + ' militari'); MIL_CACHE = []; if (location.hash === '#militari') ricarica(); else location.hash = 'militari'; });
 }
 
+/** Torna alla pagina da cui si e' aperta la scheda; se la scheda e' stata aperta direttamente, va all'elenco del personale. */
+var PASSI = 0;
+function tornaIndietro() {
+  if (PASSI > 1) history.back(); else location.hash = 'militari';
+}
+
+/** Documento militare (CMD): numero, ente, rilascio e scadenza, con lo stato della scadenza. */
+function htmlCmd(m) {
+  var vuoto = !m.cmd_numero && !m.cmd_ente && !m.cmd_rilascio && !m.cmd_scadenza;
+  var stato = '', cls = '';
+  if (m.cmd_scadenza) {
+    var o = oggi(), giorni = Math.round((Date.parse(m.cmd_scadenza) - Date.parse(o)) / 86400000);
+    if (giorni < 0) { stato = 'scaduto'; cls = 'st-scaduta'; }
+    else if (giorni <= 90) { stato = 'scade tra ' + giorni + ' giorni'; cls = 'st-in_scadenza'; }
+    else { stato = 'valido'; cls = 'st-valida'; }
+  }
+  return '<h3>Documento militare (CMD)</h3>' + (vuoto ? '<p class="vuoto">Non inserito.' + (puo('Operatore') ? ' Usa "Modifica anagrafica".' : '') + '</p>'
+    : '<dl class="dati"><dt>Numero</dt><dd>' + (esc(m.cmd_numero) || '-') + '</dd><dt>Ente di rilascio</dt><dd>' + (esc(m.cmd_ente) || '-') + '</dd>'
+      + '<dt>Rilasciato il</dt><dd>' + (it(m.cmd_rilascio) || '-') + '</dd><dt>Scade il</dt><dd>' + (m.cmd_scadenza ? '<span class="cmd-stato ' + cls + '">' + it(m.cmd_scadenza) + ' (' + stato + ')</span>' : '-') + '</dd></dl>');
+}
+
 function vistaMilitare(id, anno) {
   anno = Number(anno) || Number(oggi().slice(0, 4));
   Promise.all([api('militareScheda', { id: id, anno: anno, oggi: oggi() }), MIL_CACHE.length ? Promise.resolve(MIL_CACHE) : api('militari', {}, true)]).then(function (res) {
     var r = res[0], m = r.militare; MIL_CACHE = res[1];
     var mod = puo('Operatore');
-    var h = '<div class="intestazione"><h1>' + esc(nomeMil(m)) + '</h1><div class="naviga">'
+    var h = '<p class="torna"><button class="bottone" onclick="tornaIndietro()">Indietro</button></p>'
+      + '<div class="intestazione"><h1>' + esc(nomeMil(m)) + '</h1><div class="naviga">'
       + (mod ? '<button class="bottone" onclick="dialogoMilitare(' + J(m.id) + ')">Modifica anagrafica</button>' : '')
       + '</div></div>' + htmlAzioniRapide(m, mod) + htmlMeseMilitare(m, r) + '<div class="colonne"><section class="riquadro"><h2>Anagrafica</h2><dl class="dati">'
       + [['Incarico', m.incarico], ['Impiego', m.impiego], ['Patenti', m.patenti], ['Telefono', m.telefono], ['Stato', STATI_MIL[m.stato]], ['In forza dal', it(m.data_ingresso)], ['Perso dalla forza', it(m.data_uscita)], ['Note', m.note]]
         .map(function (x) { return '<dt>' + x[0] + '</dt><dd>' + (esc(x[1]) || '-') + '</dd>'; }).join('')
-      + '</dl></section><section class="riquadro"><h2>Licenze e recuperi ' + anno + ' <a class="piccolo" href="#militare/' + esc(m.id) + '/' + (anno - 1) + '">&larr; ' + (anno - 1) + '</a><a class="piccolo" href="#militare/' + esc(m.id) + '/' + (anno + 1) + '">' + (anno + 1) + ' &rarr;</a></h2>'
+      + '</dl>' + htmlCmd(m) + '</section><section class="riquadro"><h2>Licenze e recuperi ' + anno + ' <a class="piccolo" href="#militare/' + esc(m.id) + '/' + (anno - 1) + '">&larr; ' + (anno - 1) + '</a><a class="piccolo" href="#militare/' + esc(m.id) + '/' + (anno + 1) + '">' + (anno + 1) + ' &rarr;</a></h2>'
       + '<table class="tabella"><tr><th>Contatore</th><th>Anni prec.</th><th>Spettante</th><th>Goduto</th><th>Residuo</th><th></th></tr>'
       + CFG.contatori.filter(function (c) { return si(c.attivo); }).map(function (c) {
         var v = r.contatori[c.nome] || { spettante: null, goduto: 0, precedente: 0, daPrecedente: 0, residuo: 0 }, res = v.residuo;
@@ -1007,13 +1036,13 @@ function htmlAzioniRapide(m, mod) {
   var h = '<div class="azioni-rapide">';
   if (mod && m.stato !== 'PER') {
     var lic = codiceCon('contatore', 'LIC ORD'), cong = codiceCon('perde_forza', 'CONGEDO');
-    h += '<button class="azione" onclick="dialogoPeriodo(' + J(m.id) + ',{codice:' + J(lic) + ',titolo:\'Metti in licenza\',restaQui:true})">🏖️ Metti in licenza</button>'
-      + '<button class="azione" onclick="dialogoScadenza(null,' + J(m.id) + ',' + J(tipoPefo()) + ')">🏃 Registra PEFO</button>'
-      + '<button class="azione" onclick="dialogoPeriodo(' + J(m.id) + ',{titolo:\'Inserisci un periodo\',restaQui:true})">📅 Inserisci periodo</button>'
-      + (cong ? '<button class="azione" onclick="dialogoCongedo(' + J(m.id) + ',' + J(cong) + ')">🎖️ Congedo</button>' : '');
+    h += '<button class="azione" onclick="dialogoPeriodo(' + J(m.id) + ',{codice:' + J(lic) + ',titolo:\'Metti in licenza\',restaQui:true})">Metti in licenza</button>'
+      + '<button class="azione" onclick="dialogoScadenza(null,' + J(m.id) + ',' + J(tipoPefo()) + ')">Registra PEFO</button>'
+      + '<button class="azione" onclick="dialogoPeriodo(' + J(m.id) + ',{titolo:\'Inserisci un periodo\',restaQui:true})">Inserisci periodo</button>'
+      + (cong ? '<button class="azione" onclick="dialogoCongedo(' + J(m.id) + ',' + J(cong) + ')">Congedo</button>' : '');
   }
-  h += '<a class="azione" href="' + rottaBr(a, me, m.id) + '">🗓️ Vedi il suo mese</a>';
-  if (m.telefono) h += '<a class="azione" href="tel:' + esc(String(m.telefono).replace(/[^0-9+]/g, '')) + '">📞 Chiama</a>';
+  h += '<a class="azione" href="' + rottaBr(a, me, m.id) + '">Vedi il suo mese</a>';
+  if (m.telefono) h += '<a class="azione" href="tel:' + esc(String(m.telefono).replace(/[^0-9+]/g, '')) + '">Chiama</a>';
   return h + '</div>';
 }
 
@@ -1326,15 +1355,15 @@ function vistaScadenze() {
     var mod = puo('Operatore');
     var h = '<div class="intestazione"><h1>Scadenze</h1><div class="naviga">' + (mod ? '<button class="bottone primario" onclick="dialogoScadenza()">+ Registra scadenza</button>' : '')
       + (puo('Amministratore') ? '<a class="bottone" href="#config/TipiScadenza">Tipi di scadenza</a>' : '') + '</div></div>'
-      + '<p class="legenda-stati"><span class="st-scaduta">scaduta</span> <span class="st-in_scadenza">in scadenza</span> <span class="st-valida">valida</span> <span class="st-mancante">mancante</span> <span class="legenda-nota">📎 documento · ↻ rinnovo</span></p>'
+      + '<p class="legenda-stati"><span class="st-scaduta">scaduta</span> <span class="st-in_scadenza">in scadenza</span> <span class="st-valida">valida</span> <span class="st-mancante">mancante</span> <span class="legenda-nota">doc = scarica il documento · rinnova = registra il rinnovo</span></p>'
       + '<div class="contenitore-griglia" style="max-height:none"><table class="tabella matrice"><tr><th>Militare</th>' + r.tipi.map(function (t) { return '<th>' + esc(t.nome) + (si(t.anno_solare) ? '<br><small>anno solare</small>' : t.validita_mesi ? '<br><small>' + esc(t.validita_mesi) + ' mesi</small>' : '') + '</th>'; }).join('') + '</tr>'
       + r.militari.map(function (m) {
         return '<tr><td><a href="#militare/' + esc(m.id) + '">' + esc(m.grado + ' ' + m.cognome) + '</a></td>' + r.tipi.map(function (t) {
           var s = r.ultime[m.id + '|' + t.nome];
           var stato = s ? s.stato : (si(t.obbligatoria) ? 'mancante' : '');
           var dentro = s ? (mod ? '<button class="link" onclick="dialogoScadenza(' + J(s) + ')">' + (it(s.data_scadenza) || 'senza data') + '</button>' : (it(s.data_scadenza) || 'senza data'))
-            + (s.documento_url ? ' <button class="link" onclick="scaricaDocumento(' + J(s.id) + ')" title="' + esc(s.documento_nome) + '">📎</button>' : '')
-            + (mod ? ' <button class="link piccolo" title="registra rinnovo" onclick="dialogoScadenza(null,' + J(m.id) + ',' + J(t.nome) + ')">↻</button>' : '')
+            + (s.documento_url ? ' <button class="link" onclick="scaricaDocumento(' + J(s.id) + ')" title="' + esc(s.documento_nome) + '">doc</button>' : '')
+            + (mod ? ' <button class="link piccolo" title="registra rinnovo" onclick="dialogoScadenza(null,' + J(m.id) + ',' + J(t.nome) + ')">rinnova</button>' : '')
             : (mod ? '<button class="link vuoto" onclick="dialogoScadenza(null,' + J(m.id) + ',' + J(t.nome) + ')">+</button>' : '');
           return '<td class="st-' + stato + '">' + dentro + '</td>';
         }).join('') + '</tr>';
@@ -1408,7 +1437,7 @@ function dialogoColoriFamiglia() {
   CFG.codici.forEach(function (k) { (per[TINTE[k.categoria] ? k.categoria : 'ALT'] = per[TINTE[k.categoria] ? k.categoria : 'ALT'] || []).push(k); });
   var famiglie = Object.keys(TINTE).filter(function (f) { return per[f]; });
   var chip = function (c, col) { return '<span class="etichetta" style="background:' + col[0] + ';color:' + col[1] + '">' + esc(c) + '</span>'; };
-  apriDialogo('<h2>🎨 Colori per famiglia</h2><p class="aiuto">Ogni famiglia di codici prende la sua tinta: assenze nei rossi, servizi nei gialli, fuori sede nei verdi, attivita\' nei blu, il resto nei grigi. '
+  apriDialogo('<h2>Colori per famiglia</h2><p class="aiuto">Ogni famiglia di codici prende la sua tinta: assenze nei rossi, servizi nei gialli, fuori sede nei verdi, attivita\' nei blu, il resto nei grigi. '
     + 'La famiglia e\' la <em>categoria</em> del codice. Togli la spunta alle famiglie di cui vuoi tenere i colori attuali. A sinistra i colori di adesso, a destra quelli nuovi. Dopo potrai comunque cambiare a mano il colore di ogni codice.</p>'
     + famiglie.map(function (f) {
       return '<h3><label class="check"><input type="checkbox" class="fam-scelta" value="' + f + '" checked> ' + esc(CATEGORIE[f] || f) + '</label></h3><table class="tabella">' + per[f].map(function (k) {
@@ -1431,14 +1460,14 @@ function vistaConfig(tab) {
   var h = '<div class="schede">' + Object.keys(CONFIG_TAB).map(function (k) { return '<a class="' + (k === tab ? 'attiva' : '') + '" href="#config/' + k + '">' + CONFIG_TAB[k].titolo + '</a>'; }).join('') + '</div>'
     + '<div class="intestazione"><h1>' + def.titolo + '</h1><div class="naviga">'
     + (adm && tab !== 'Orario' && tab !== 'Archivio' ? bottoneSel('cfg', 'Elimina selezionati', 'eliminaConfigSel') + '<button class="bottone primario" onclick="dialogoConfig(' + J(tab) + ')">+ Aggiungi</button>' : '')
-    + (adm && tab === 'Codici' ? '<button class="bottone" onclick="dialogoColoriFamiglia()">🎨 Colori per famiglia</button>' : '')
+    + (adm && tab === 'Codici' ? '<button class="bottone" onclick="dialogoColoriFamiglia()">Colori per famiglia</button>' : '')
     + (adm ? '<button class="bottone" onclick="backupOra()">Backup ora</button>' : '') + '</div></div><table class="tabella">';
   var mod = function (v) { return adm ? '<button class="link" onclick="dialogoConfig(' + J(tab) + ',' + J(v) + ')">modifica</button>' : ''; };
   var cs = function (v) { return adm ? '<td>' + sel('cfg', v) + '</td>' : ''; }, ct = adm ? '<th>' + selTutti('cfg') + '</th>' : '';
   CONFIG_ATTIVA = tab;
   if (tab === 'Codici') {
     h += '<tr>' + ct + '<th>Codice</th><th>Descrizione</th><th>Categoria</th><th>Presente in sede</th><th>Scala da</th><th>Attivo</th><th></th></tr>' + CFG.codici.map(function (k) {
-      return '<tr class="' + (si(k.attivo) ? '' : 'spento') + '">' + cs(k.codice) + '<td>' + etichetta(k.codice) + (si(k.perde_forza) ? ' <small title="fa perdere la forza">⇥ perde la forza</small>' : '')
+      return '<tr class="' + (si(k.attivo) ? '' : 'spento') + '">' + cs(k.codice) + '<td>' + etichetta(k.codice) + (si(k.perde_forza) ? ' <small title="fa perdere la forza">perde la forza</small>' : '')
         + (si(k.rc_dopo) ? ' <small>+ RC il giorno dopo</small>' : '') + (k.giorni ? ' <small>(' + String(k.giorni).split('').map(function (g) { return ['', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab', 'dom'][g]; }).join(', ') + ')</small>' : '') + '</td><td>' + esc(k.descrizione) + '</td><td>' + esc(CATEGORIE[k.categoria] || k.categoria) + '</td><td>' + (si(k.presente_in_sede) ? "si'" : 'no') + '</td><td>'
         + (k.contatore ? esc(k.contatore) + ' (' + (si(k.scala_orario) ? 'secondo orario' : num(k.quantita_giorno) + '/giorno') + ')' : '') + '</td><td>' + (si(k.attivo) ? "si'" : 'no') + '</td><td>' + mod(k.codice) + '</td></tr>';
     }).join('');

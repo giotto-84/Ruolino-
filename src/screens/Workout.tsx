@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, activeProgram } from '../db/db';
 import { finishSession, getStateFor, swapExercise, type FinishResult } from '../db/actions';
-import { alternatives, cooldown, warmup } from '../logic/generator';
+import { WARMUP_OPTIONS, alternatives, cooldown, restBetweenOf, warmup, warmupMinutesOf } from '../logic/generator';
 import { effectiveTarget, fmtKg, isDeloadWeek } from '../logic/progression';
 import { ZONES } from '../logic/goals';
 import { getExercise } from '../data/exercises';
@@ -59,6 +59,9 @@ function WorkoutRunner({ profile, program, day }: { profile: Profile; program: P
   const [result, setResult] = useState<FinishResult | null>(null);
   const [firstTime, setFirstTime] = useState<Set<string>>(new Set());
   const rest = useCountdown();
+  const [restLabel, setRestLabel] = useState('Recupero');
+  const [warmMin, setWarmMin] = useState(() => warmupMinutesOf(profile));
+  const warmItems = useMemo(() => warmup(profile, day, warmMin), [profile, day, warmMin]);
 
   // Build today's log from the plan and the saved progression state (or resume a draft).
   useEffect(() => {
@@ -111,7 +114,8 @@ function WorkoutRunner({ profile, program, day }: { profile: Profile; program: P
 
   const cur = phases[Math.min(phase, phases.length - 1)];
   const go = (delta: number) => {
-    rest.stop();
+    // the rest between exercises keeps running on the next page; going back cancels it
+    if (delta < 0) rest.stop();
     setPhase((p) => Math.max(0, Math.min(phases.length - 1, p + delta)));
     window.scrollTo(0, 0);
   };
@@ -154,10 +158,21 @@ function WorkoutRunner({ profile, program, day }: { profile: Profile; program: P
 
       {cur.kind === 'warmup' && (
         <GuidedList
+          key={warmMin}
           title="Riscaldamento"
           intro="Prepara muscoli e articolazioni: riduce il rischio di farti male e ti fa rendere di più."
-          items={warmup(profile, day)}
+          items={warmItems}
           onDone={() => go(1)}
+          header={
+            <div className="stack" style={{ gap: 6 }}>
+              <div className="small muted">Durata del riscaldamento</div>
+              <Chips
+                options={WARMUP_OPTIONS.map((m) => ({ value: m, label: `${m} min` }))}
+                value={[warmMin]}
+                onChange={([m]) => setWarmMin(m)}
+              />
+            </div>
+          }
         />
       )}
 
@@ -170,7 +185,20 @@ function WorkoutRunner({ profile, program, day }: { profile: Profile; program: P
           profile={profile}
           firstTime={firstTime.has(entries[cur.i].exerciseId)}
           onChange={(e) => setEntries((all) => all!.map((x, j) => (j === cur.i ? e : x)))}
-          onSetDone={(restSec) => rest.start(restSec)}
+          onSetDone={(restSec, exerciseDone) => {
+            if (exerciseDone) {
+              const next = phases[phase + 1];
+              const nextName =
+                next?.kind === 'ex' ? getExercise(entries[next.i].exerciseId).name
+                : next?.kind === 'finisher' ? 'cardio finale'
+                : 'defaticamento';
+              setRestLabel(`Cambio → ${nextName}`);
+              rest.start(restBetweenOf(profile));
+            } else {
+              setRestLabel('Recupero tra le serie');
+              rest.start(restSec);
+            }
+          }}
           onPrev={() => go(-1)}
           onNext={() => go(1)}
         />
@@ -202,8 +230,8 @@ function WorkoutRunner({ profile, program, day }: { profile: Profile; program: P
             <div style={{ position: 'relative' }}>
               <Ring left={rest.left} total={rest.total} />
             </div>
-            <div className="grow">
-              <div className="tiny" style={{ opacity: 0.8 }}>Recupero</div>
+            <div className="grow" style={{ minWidth: 0 }}>
+              <div className="tiny" style={{ opacity: 0.8, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{restLabel}</div>
               <div className="count">{mmss(rest.left)}</div>
             </div>
             <button className="btn" onClick={() => rest.add(15)}>+15s</button>
@@ -220,11 +248,13 @@ function GuidedList({
   intro,
   items,
   onDone,
+  header,
 }: {
   title: string;
   intro: string;
   items: { exerciseId: string; seconds: number }[];
   onDone: () => void;
+  header?: ReactNode;
 }) {
   const [i, setI] = useState(0);
   const [info, setInfo] = useState(false);
@@ -242,6 +272,7 @@ function GuidedList({
     <div className="stack">
       <h1>{title}</h1>
       <p className="muted">{intro}</p>
+      {header && i === 0 && !timer.running && header}
       <div className="card stack">
         <div className="row spread small muted">
           <span>{i + 1} di {items.length}</span>
@@ -311,7 +342,7 @@ function ExerciseStep({
   profile: Profile;
   firstTime: boolean;
   onChange: (e: ExerciseLog) => void;
-  onSetDone: (restSec: number) => void;
+  onSetDone: (restSec: number, exerciseDone: boolean) => void;
   onPrev: () => void;
   onNext: () => void;
 }) {
@@ -339,7 +370,7 @@ function ExerciseStep({
     });
     onChange({ ...entry, sets });
     setActiveTimed(null);
-    if (done && i < entry.sets.length - 1) onSetDone(t.restSec);
+    if (done) onSetDone(t.restSec, sets.every((s) => s.done));
   }
 
   const targetText =

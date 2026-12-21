@@ -5,12 +5,8 @@ import { checkinDue, isDeloadWeek, programWeek, sessionsThisWeek, todayStatus } 
 import { WEEKDAYS } from '../logic/goals';
 import { formatDate } from '../components/ui';
 import { getExercise } from '../data/exercises';
+import { estimateSessionMinutes } from '../logic/generator';
 import type { Session } from '../types';
-
-function estimateMinutes(day: { exercises: { sets: number; restSec: number }[]; finisher?: { minutes: number } }) {
-  const work = day.exercises.reduce((m, e) => m + (e.sets * (40 + e.restSec)) / 60 + 1, 0);
-  return Math.round((work + 12 + (day.finisher?.minutes ?? 0)) / 5) * 5;
-}
 
 function WeekBarbell({ planned, done, todayIdx }: { planned: number; done: number; todayIdx: number }) {
   const plates = Array.from({ length: Math.max(planned, done) }, (_, i) => i);
@@ -79,7 +75,7 @@ export function Home() {
           <div className="small muted">Oggi ti aspetta</div>
           <div className="hero-title">{day.name}</div>
           <p className="muted">
-            {day.focus} · {day.exercises.length} esercizi · circa {estimateMinutes(day)} min
+            {day.focus} · {day.exercises.length} esercizi · circa {estimateSessionMinutes(day, profile)} min
           </p>
           {status.trainedYesterday && (
             <div className="note warn" style={{ marginBottom: 12 }}>Ti sei allenato anche ieri: se ti senti ancora indolenzito, riduci i carichi oggi.</div>

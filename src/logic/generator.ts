@@ -139,8 +139,25 @@ function plan(ex: Exercise, role: Role, profile: Profile): PlannedExercise {
   };
 }
 
-/** Rough minutes for one exercise: sets × (work ≈ 40s + rest) + 1 min setup. */
-const minutesFor = (p: PlannedExercise) => (p.sets * (40 + p.restSec)) / 60 + 1;
+export const WARMUP_OPTIONS = [5, 10, 15, 20];
+export const REST_BETWEEN_OPTIONS = [60, 90, 120, 180];
+const COOLDOWN_MIN = 4;
+
+export const warmupMinutesOf = (p: Pick<Profile, 'warmupMinutes'>) => p.warmupMinutes ?? 10;
+export const restBetweenOf = (p: Pick<Profile, 'restBetweenSec'>) => p.restBetweenSec ?? 90;
+
+/**
+ * Rough minutes for one exercise: sets × (work ≈ 40s + rest between sets),
+ * plus the rest before moving on to the next exercise.
+ */
+const minutesFor = (p: PlannedExercise, restBetweenSec: number) => (p.sets * (40 + p.restSec) + restBetweenSec) / 60;
+
+/** Estimated session length, used on the home screen. */
+export function estimateSessionMinutes(day: DayPlan, profile: Profile): number {
+  const rb = restBetweenOf(profile);
+  const work = day.exercises.reduce((m, e) => m + minutesFor(e, rb), 0);
+  return Math.round((work + warmupMinutesOf(profile) + COOLDOWN_MIN + (day.finisher?.minutes ?? 0)) / 5) * 5;
+}
 
 export function bestCardio(equipment: Set<string>): string {
   const order = ['tapis_roulant', 'ellittica', 'cyclette', 'vogatore', 'air_bike', 'stepper', 'corda'];
@@ -160,7 +177,8 @@ export function generateProgram(profile: Profile, variant = 0): Program {
   const maxLevel = variant >= 2 ? 3 : 2;
 
   const finisherMin = g.finisher;
-  const budget = Math.max(15, profile.minutesPerSession - 12 /* warm-up + cool-down */ - finisherMin);
+  const budget = Math.max(15, profile.minutesPerSession - warmupMinutesOf(profile) - COOLDOWN_MIN - finisherMin);
+  const restBetween = restBetweenOf(profile);
 
   const dayPlans: DayPlan[] = split.days.map((key, i) => {
     const tpl = TEMPLATES[key];
@@ -171,7 +189,7 @@ export function generateProgram(profile: Profile, variant = 0): Program {
       const ex = pick(slot.pattern, { profile, equipment, usedInDay, usedInProgram, variant: variant + i, maxLevel });
       if (!ex) continue;
       const p = plan(ex, slot.role, profile);
-      const cost = minutesFor(p);
+      const cost = minutesFor(p, restBetween);
       // Always keep at least 3 exercises; afterwards stop when out of time.
       if (exercises.length >= 3 && minutes + cost > budget) continue;
       exercises.push(p);
@@ -205,22 +223,29 @@ export function dayKind(day: DayPlan): 'full' | 'upper' | 'lower' {
   return TEMPLATES[key]?.kind ?? 'full';
 }
 
-/** Warm-up: 5 minutes of light cardio, then mobility drills. */
-export function warmup(profile: Profile, day: DayPlan): { exerciseId: string; seconds: number }[] {
-  const cardio = bestCardio(new Set(profile.equipment));
+/**
+ * Warm-up of the chosen length: about half light cardio, then mobility
+ * and light activation drills for the muscles of the day.
+ */
+export function warmup(profile: Profile, day: DayPlan, minutes = warmupMinutesOf(profile)): { exerciseId: string; seconds: number }[] {
+  const equipment = new Set(profile.equipment);
+  const cardio = bestCardio(equipment);
   const kind = dayKind(day);
-  const mobility =
-    kind === 'upper'
-      ? ['circonduzioni_braccia', 'gatto_cammello', 'worlds_greatest']
-      : kind === 'lower'
-        ? ['cerchi_anche', 'worlds_greatest', 'squat_mobilita']
-        : ['circonduzioni_braccia', 'cerchi_anche', 'worlds_greatest', 'squat_mobilita'];
-  const canFloor = profile.equipment.includes('tappetino');
+  const pools: Record<typeof kind, string[]> = {
+    upper: ['circonduzioni_braccia', 'gatto_cammello', 'worlds_greatest', 'band_pull_apart', 'push_up_inclinati', 'bird_dog', 'plank'],
+    lower: ['cerchi_anche', 'worlds_greatest', 'squat_mobilita', 'gatto_cammello', 'ponte_glutei', 'monster_walk', 'bird_dog', 'dead_bug'],
+    full: ['circonduzioni_braccia', 'cerchi_anche', 'worlds_greatest', 'squat_mobilita', 'gatto_cammello', 'ponte_glutei', 'band_pull_apart', 'bird_dog', 'push_up_inclinati'],
+  };
+  const drills = pools[kind].filter((id) => canDo(getExercise(id), equipment));
+
+  const cardioMin = Math.min(10, Math.max(3, Math.round(minutes / 2)));
+  const rest = Math.max(60, minutes * 60 - cardioMin * 60);
+  const n = Math.min(drills.length, Math.max(2, Math.round(rest / 45)));
+  const per = Math.min(90, Math.max(30, Math.round(rest / n / 5) * 5));
+
   return [
-    { exerciseId: cardio === 'corda' ? 'camminata_veloce' : cardio, seconds: 300 },
-    ...mobility
-      .filter((id) => canFloor || !getExercise(id).equipment.includes('tappetino'))
-      .map((id) => ({ exerciseId: id, seconds: 40 })),
+    { exerciseId: cardio === 'corda' ? 'camminata_veloce' : cardio, seconds: cardioMin * 60 },
+    ...drills.slice(0, n).map((id) => ({ exerciseId: id, seconds: per })),
   ];
 }
 

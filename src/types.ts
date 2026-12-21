@@ -40,6 +40,10 @@ export interface Profile {
   targetWeightKg?: number;
   targetWeeks: number;
   reminderTime: string; // "18:30"
+  /** Minuti di riscaldamento (predefinito 10). */
+  warmupMinutes?: number;
+  /** Secondi di recupero quando si passa da un esercizio al successivo (predefinito 90). */
+  restBetweenSec?: number;
   createdAt: string;
 }
 

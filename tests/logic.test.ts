@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { EXERCISES, EXERCISE_BY_ID } from '../src/data/exercises';
 import { ALL_EQUIPMENT_IDS, LOCATION_PRESETS } from '../src/data/equipment';
-import { generateProgram, warmup, cooldown } from '../src/logic/generator';
+import { generateProgram, warmup, cooldown, estimateSessionMinutes } from '../src/logic/generator';
 import { applyProgression, initialState, todayStatus, checkinDue, effectiveTarget } from '../src/logic/progression';
 import { buildReminderIcs } from '../src/logic/ics';
 import type { Profile, Goal, ExerciseLog } from '../src/types';
@@ -149,5 +149,33 @@ describe('calendario', () => {
     const ics = buildReminderIcs([1, 3, 5], '18:30', new Date(2026, 10, 24, 9));
     expect(ics).toContain('RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR');
     expect(ics).toContain('DTSTART:20261125T183000');
+  });
+});
+
+describe('riscaldamento e recupero tra esercizi', () => {
+  const prog = generateProgram(base);
+  const day = prog.days[0];
+  const total = (list: { seconds: number }[]) => list.reduce((s, x) => s + x.seconds, 0);
+
+  it('il riscaldamento si allunga con i minuti scelti', () => {
+    const short = total(warmup(base, day, 5));
+    const long = total(warmup(base, day, 20));
+    expect(long).toBeGreaterThan(short);
+    expect(long).toBeGreaterThanOrEqual(15 * 60);
+    expect(long).toBeLessThanOrEqual(22 * 60);
+  });
+
+  it('un recupero tra esercizi più lungo allunga la stima della seduta', () => {
+    const a = estimateSessionMinutes(day, { ...base, restBetweenSec: 60 });
+    const b = estimateSessionMinutes(day, { ...base, restBetweenSec: 180 });
+    expect(b).toBeGreaterThan(a);
+  });
+
+  it('con riscaldamento lungo la scheda resta nel tempo disponibile', () => {
+    const p = { ...base, warmupMinutes: 20, restBetweenSec: 180 };
+    for (const d of generateProgram(p).days) {
+      expect(d.exercises.length).toBeGreaterThanOrEqual(3);
+      expect(estimateSessionMinutes(d, p)).toBeLessThanOrEqual(p.minutesPerSession + 15);
+    }
   });
 });

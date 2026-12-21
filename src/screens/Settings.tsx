@@ -6,7 +6,10 @@ import { importBackup, saveBackup } from '../db/backup';
 import { buildReminderIcs } from '../logic/ics';
 import { GOALS, WEEKDAYS_SHORT } from '../logic/goals';
 import { LOCATION_PRESETS } from '../data/equipment';
-import { TopBar, formatDate } from '../components/ui';
+import { REST_BETWEEN_OPTIONS, WARMUP_OPTIONS, restBetweenOf, warmupMinutesOf } from '../logic/generator';
+import { Chips, TopBar, formatDate } from '../components/ui';
+
+const restLabel = (s: number) => (s % 60 === 0 ? `${s / 60} min` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
 
 export function Settings() {
   const profile = useLiveQuery(() => db.profile.get('me'));
@@ -37,6 +40,25 @@ export function Settings() {
         <div className="muted">Con Giotto PT dal {formatDate(profile.createdAt, { day: 'numeric', month: 'long', year: 'numeric' })}</div>
         <Link className="btn secondary block" to="/benvenuto?modifica=1">Modifica anamnesi, obiettivo e attrezzi</Link>
         <p className="tiny muted" style={{ margin: 0 }}>Alla fine ricreo la scheda con i nuovi dati. I progressi restano.</p>
+      </section>
+
+      <section className="card stack">
+        <h3>Allenamento</h3>
+        <div className="small muted">Durata del riscaldamento</div>
+        <Chips
+          options={WARMUP_OPTIONS.map((m) => ({ value: m, label: `${m} min` }))}
+          value={[warmupMinutesOf(profile)]}
+          onChange={([m]) => db.profile.update('me', { warmupMinutes: m })}
+        />
+        <div className="small muted">Recupero tra un esercizio e l’altro</div>
+        <Chips
+          options={REST_BETWEEN_OPTIONS.map((s) => ({ value: s, label: restLabel(s) }))}
+          value={[restBetweenOf(profile)]}
+          onChange={([s]) => db.profile.update('me', { restBetweenSec: s })}
+        />
+        <p className="tiny muted" style={{ margin: 0 }}>
+          Il recupero tra le serie dipende dall’esercizio e dall’obiettivo. Il tempo per sistemare l’attrezzo successivo e riprendere fiato si sceglie qui. Se allunghi molto i tempi, la prossima scheda che ricrei avrà qualche esercizio in meno per restare nei {profile.minutesPerSession} minuti.
+        </p>
       </section>
 
       <section className="card stack">

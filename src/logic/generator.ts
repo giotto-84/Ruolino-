@@ -1,3 +1,4 @@
+import { needsRampUp } from './rampup';
 import { EXERCISES, getExercise } from '../data/exercises';
 import { hasEquipment } from '../data/equipment';
 import type { DayPlan, Exercise, Pattern, PlannedExercise, Profile, Program } from '../types';
@@ -152,10 +153,15 @@ export const restBetweenOf = (p: Pick<Profile, 'restBetweenSec'>) => p.restBetwe
  */
 const minutesFor = (p: PlannedExercise, restBetweenSec: number) => (p.sets * (40 + p.restSec) + restBetweenSec) / 60;
 
+/** Ramp-up sets (light set + short rest) before the first big loaded exercise of each muscle family.
+ * Only in the estimate: beginners' loads are often too light to need them, so they must not cost an exercise. */
+const RAMP_MIN = 1.5;
+
 /** Estimated session length, used on the home screen. */
 export function estimateSessionMinutes(day: DayPlan, profile: Profile): number {
   const rb = restBetweenOf(profile);
-  const work = day.exercises.reduce((m, e) => m + minutesFor(e, rb), 0);
+  const ids = day.exercises.map((e) => e.exerciseId);
+  const work = day.exercises.reduce((m, e, i) => m + minutesFor(e, rb) + (needsRampUp(ids, i) ? RAMP_MIN : 0), 0);
   return Math.round((work + warmupMinutesOf(profile) + COOLDOWN_MIN + (day.finisher?.minutes ?? 0)) / 5) * 5;
 }
 

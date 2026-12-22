@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, activeProgram } from '../db/db';
-import { checkinDue, isDeloadWeek, programWeek, sessionsThisWeek, todayStatus } from '../logic/progression';
+import { backupDue, checkinDue, isDeloadWeek, programWeek, sessionsThisWeek, todayStatus } from '../logic/progression';
 import { WEEKDAYS } from '../logic/goals';
+import { saveBackup } from '../db/backup';
 import { formatDate } from '../components/ui';
 import { getExercise } from '../data/exercises';
 import { estimateSessionMinutes } from '../logic/generator';
@@ -25,6 +27,35 @@ function WeekBarbell({ planned, done, todayIdx }: { planned: number; done: numbe
       <div className="small muted">
         <span className="num" style={{ fontSize: 20, color: 'var(--ink)' }}>{done}/{planned}</span> allenamenti questa settimana
       </div>
+    </div>
+  );
+}
+
+function BackupReminder({ last }: { last?: string }) {
+  const [error, setError] = useState(false);
+  const later = () => {
+    const d = new Date();
+    d.setDate(d.getDate() + 3);
+    void db.profile.update('me', { backupSnoozedUntil: d.toISOString() });
+  };
+  const save = async () => {
+    setError(false);
+    try {
+      await saveBackup();
+    } catch (e) {
+      // closing the share sheet is not an error: the reminder simply stays
+      if ((e as DOMException).name !== 'AbortError') setError(true);
+    }
+  };
+  return (
+    <div className="note warn">
+      <strong>Metti al sicuro i tuoi progressi.</strong>{' '}
+      {last ? `L’ultimo backup è del ${formatDate(last, { day: 'numeric', month: 'long' })}.` : 'Non hai ancora fatto un backup.'} I dati sono solo su questo telefono.
+      <div className="row" style={{ marginTop: 10 }}>
+        <button className="btn secondary small grow" onClick={save}>Crea backup</button>
+        <button className="btn ghost small" onClick={later}>Più tardi</button>
+      </div>
+      {error && <p className="small" role="alert" style={{ margin: '8px 0 0' }}>Backup non riuscito. Riprova.</p>}
     </div>
   );
 }
@@ -69,6 +100,8 @@ export function Home() {
           <strong>Hai completato il programma.</strong> Fai il controllo finale per ricevere la nuova scheda.
         </Link>
       )}
+
+      {backupDue(profile, sessions) && <BackupReminder last={profile.lastBackupAt} />}
 
       {status.kind === 'allenamento' && (
         <section>

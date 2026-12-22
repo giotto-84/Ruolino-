@@ -40,8 +40,12 @@ export async function importBackup(json: unknown): Promise<void> {
       const rows = data[t];
       if (Array.isArray(rows) && rows.length) await db.table(t).bulkPut(rows);
     }
+    // these data already exist in the file just restored
+    if (file.exportedAt) await db.profile.update('me', { lastBackupAt: file.exportedAt, backupSnoozedUntil: undefined });
   });
 }
+
+const markSaved = (at: string) => db.profile.update('me', { lastBackupAt: at, backupSnoozedUntil: undefined });
 
 /** Share (on phones) or download the backup file. */
 export async function saveBackup(): Promise<'shared' | 'downloaded'> {
@@ -53,6 +57,7 @@ export async function saveBackup(): Promise<'shared' | 'downloaded'> {
   if (nav.canShare?.({ files: [file] })) {
     try {
       await nav.share({ files: [file], title: 'Backup Giotto PT' });
+      await markSaved(backup.exportedAt);
       return 'shared';
     } catch (e) {
       if ((e as DOMException).name === 'AbortError') throw e;
@@ -64,5 +69,6 @@ export async function saveBackup(): Promise<'shared' | 'downloaded'> {
   a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+  await markSaved(backup.exportedAt);
   return 'downloaded';
 }

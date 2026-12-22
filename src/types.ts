@@ -44,6 +44,10 @@ export interface Profile {
   warmupMinutes?: number;
   /** Secondi di recupero quando si passa da un esercizio al successivo (predefinito 90). */
   restBetweenSec?: number;
+  /** Data dell'ultimo backup creato (o ripristinato). */
+  lastBackupAt?: string;
+  /** "Più tardi" sul promemoria del backup: non mostrarlo prima di questa data. */
+  backupSnoozedUntil?: string;
   createdAt: string;
 }
 
@@ -145,6 +149,8 @@ export interface ExerciseLog {
   exerciseId: string;
   target: PlannedExercise;
   sets: SetLog[];
+  /** Indexes of the ramp-up sets already done (not counted for progression). */
+  rampDone?: number[];
 }
 
 export interface Session {

@@ -1,5 +1,5 @@
 import { getExercise } from '../data/exercises';
-import type { Exercise, ExerciseLog, ExerciseState, PlannedExercise, Profile, Program, Session, Zone } from '../types';
+import type { Exercise, ExerciseLog, ExerciseState, PlannedExercise, Profile, Program, Session, SetLog, Zone } from '../types';
 import { canDo } from './generator';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -227,4 +227,25 @@ export function checkinDue(program: Program, checkinWeeks: number[], now = new D
   const due = Math.floor(week / 4) * 4;
   if (due < 4) return null;
   return checkinWeeks.includes(due) ? null : due;
+}
+
+/** Most recent session in which the exercise was actually performed, with its completed sets. */
+export function lastPerformance(sessions: Session[], exerciseId: string): { date: string; sets: SetLog[] } | null {
+  let best: { date: string; sets: SetLog[] } | null = null;
+  for (const s of sessions) {
+    if (best && s.date <= best.date) continue;
+    const sets = s.entries.filter((e) => e.exerciseId === exerciseId).flatMap((e) => e.sets.filter((x) => x.done));
+    if (sets.length) best = { date: s.date, sets };
+  }
+  return best;
+}
+
+export const BACKUP_EVERY_DAYS = 14;
+
+/** A backup is due when there are workouts not saved elsewhere and two weeks have passed. */
+export function backupDue(profile: Profile, sessions: Session[], now = new Date()): boolean {
+  if (profile.backupSnoozedUntil && now < new Date(profile.backupSnoozedUntil)) return false;
+  const since = profile.lastBackupAt ?? profile.createdAt;
+  if (!sessions.some((s) => !profile.lastBackupAt || s.date > profile.lastBackupAt)) return false;
+  return now.getTime() - new Date(since).getTime() >= BACKUP_EVERY_DAYS * DAY;
 }

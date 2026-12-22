@@ -75,6 +75,9 @@ export function Settings() {
         <p className="small" style={{ margin: 0 }}>
           I dati sono salvati solo su questo telefono. Crea un backup ogni tanto e conservalo (iCloud Drive, e-mail, WhatsApp a te stesso). Sul nuovo telefono apri Giotto PT e usa «Ripristina».
         </p>
+        <p className="small muted" style={{ margin: 0 }}>
+          Ultimo backup: {profile.lastBackupAt ? formatDate(profile.lastBackupAt, { day: 'numeric', month: 'long', year: 'numeric' }) : 'mai'}
+        </p>
         <button
           className="btn primary block"
           onClick={async () => {

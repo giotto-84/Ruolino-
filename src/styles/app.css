@@ -659,6 +659,9 @@ textarea.input {
 .set-row + .set-row {
   border-top: 1px solid var(--line);
 }
+.set-row.ramp {
+  grid-template-columns: 1fr 52px;
+}
 .set-row .idx {
   font-family: var(--display);
   font-style: italic;

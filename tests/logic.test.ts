@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { EXERCISES, EXERCISE_BY_ID } from '../src/data/exercises';
 import { ALL_EQUIPMENT_IDS, LOCATION_PRESETS } from '../src/data/equipment';
 import { generateProgram, warmup, cooldown, estimateSessionMinutes } from '../src/logic/generator';
-import { applyProgression, initialState, todayStatus, checkinDue, effectiveTarget } from '../src/logic/progression';
+import { applyProgression, initialState, todayStatus, checkinDue, effectiveTarget, backupDue, lastPerformance } from '../src/logic/progression';
 import { buildReminderIcs } from '../src/logic/ics';
-import type { Profile, Goal, ExerciseLog } from '../src/types';
+import { needsRampUp, rampUpSets } from '../src/logic/rampup';
+import type { Profile, Goal, ExerciseLog, Session } from '../src/types';
 
 const base: Profile = {
   id: 'me', name: 'Test', age: 35, sex: 'M', heightCm: 178, weightKg: 82, parq: {}, medicalClearance: false,
@@ -177,5 +178,61 @@ describe('riscaldamento e recupero tra esercizi', () => {
       expect(d.exercises.length).toBeGreaterThanOrEqual(3);
       expect(estimateSessionMinutes(d, p)).toBeLessThanOrEqual(p.minutesPerSession + 15);
     }
+  });
+});
+
+describe('serie di avvicinamento', () => {
+  const ramp = (id: string, kg: number) => rampUpSets(EXERCISE_BY_ID[id], kg).map((s) => s.weight);
+
+  it('calcola i chili e arrotonda allo scatto dell’attrezzo', () => {
+    expect(ramp('leg_press', 80)).toEqual([40, 60]);
+    expect(ramp('leg_press', 30)).toEqual([15]);
+    expect(ramp('panca_manubri', 20)).toEqual([10, 16]);
+  });
+
+  it('mai sotto il peso del bilanciere e niente serie se il carico è già leggero', () => {
+    expect(ramp('panca_bilanciere', 20)).toEqual([]);
+    expect(ramp('panca_bilanciere', 30)).toEqual([20]);
+    expect(ramp('chest_press', 10)).toEqual([]);
+  });
+
+  it('sempre crescenti e più leggere del peso di lavoro', () => {
+    for (const ex of EXERCISES.filter((e) => e.kind === 'carico' && (e.increment ?? 0) > 0))
+      for (let kg = 0; kg <= 150; kg += 2.5) {
+        const w = ramp(ex.id, kg);
+        w.forEach((x, i) => { expect(x).toBeLessThan(kg); expect(x).toBeGreaterThan(i ? w[i - 1] : 0); });
+      }
+  });
+
+  it('solo al primo esercizio grande di ogni gruppo, mai sulle macchine assistite', () => {
+    const ids = ['leg_press', 'chest_press', 'hip_thrust_machine', 'trazioni_assistite', 'lat_machine', 'curl_manubri'];
+    expect(ids.map((_, i) => needsRampUp(ids, i))).toEqual([true, true, false, false, true, false]);
+  });
+});
+
+describe('ultima volta e promemoria backup', () => {
+  const session = (date: string, reps: number, done = true): Session => ({
+    date, programId: 1, dayId: 'x', dayName: 'x', rpe: 6, pain: [], notes: '', durationMin: 40, deload: false,
+    entries: [{ exerciseId: 'leg_press', target: { exerciseId: 'leg_press', sets: 2, repMin: 8, repMax: 12, restSec: 60 },
+      sets: [{ weight: 40, reps, done }, { weight: 40, reps: 1, done: false }] }],
+  });
+
+  it('prende la seduta più recente in cui l’esercizio è stato fatto', () => {
+    const list = [session('2026-01-08T10:00:00Z', 10), session('2026-01-05T10:00:00Z', 8), session('2026-01-10T10:00:00Z', 12, false)];
+    const last = lastPerformance(list, 'leg_press');
+    expect(last?.date).toBe('2026-01-08T10:00:00Z');
+    expect(last?.sets.map((s) => s.reps)).toEqual([10]);
+    expect(lastPerformance(list, 'chest_press')).toBeNull();
+  });
+
+  it('avvisa dopo due settimane solo se ci sono allenamenti non salvati', () => {
+    const now = new Date('2026-01-20T10:00:00Z');
+    const s = [session('2026-01-08T10:00:00Z', 10)];
+    expect(backupDue(base, s, now)).toBe(true);
+    expect(backupDue(base, [], now)).toBe(false);
+    expect(backupDue(base, s, new Date('2026-01-10T10:00:00Z'))).toBe(false);
+    expect(backupDue({ ...base, lastBackupAt: '2026-01-02T10:00:00Z' }, s, now)).toBe(true);
+    expect(backupDue({ ...base, lastBackupAt: '2026-01-09T10:00:00Z' }, s, new Date('2026-03-01T10:00:00Z'))).toBe(false);
+    expect(backupDue({ ...base, backupSnoozedUntil: '2026-01-22T10:00:00Z' }, s, now)).toBe(false);
   });
 });

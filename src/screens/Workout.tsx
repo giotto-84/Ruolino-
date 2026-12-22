@@ -4,13 +4,15 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db, activeProgram } from '../db/db';
 import { finishSession, getStateFor, swapExercise, type FinishResult } from '../db/actions';
 import { WARMUP_OPTIONS, alternatives, cooldown, restBetweenOf, warmup, warmupMinutesOf } from '../logic/generator';
-import { effectiveTarget, fmtKg, isDeloadWeek } from '../logic/progression';
+import { effectiveTarget, fmtKg, isDeloadWeek, lastPerformance } from '../logic/progression';
+import { RAMP_REST_SEC, needsRampUp, rampUpSets } from '../logic/rampup';
+import { useWakeLock, wakeLockSupported } from '../components/useWakeLock';
 import { ZONES } from '../logic/goals';
 import { getExercise } from '../data/exercises';
 import { ExerciseInfo } from '../components/ExerciseInfo';
-import { Chips, ExerciseImage, Icon, Sheet, Thumb } from '../components/ui';
+import { Chips, ExerciseImage, Icon, Sheet, Thumb, formatDate } from '../components/ui';
 import { Ring, mmss, useCountdown } from '../components/Timers';
-import type { DayPlan, ExerciseLog, Profile, Program, Zone } from '../types';
+import type { DayPlan, ExerciseKind, ExerciseLog, Profile, Program, SetLog, Zone } from '../types';
 
 const DRAFT_KEY = 'giotto-draft';
 
@@ -59,6 +61,7 @@ function WorkoutRunner({ profile, program, day }: { profile: Profile; program: P
   const [result, setResult] = useState<FinishResult | null>(null);
   const [firstTime, setFirstTime] = useState<Set<string>>(new Set());
   const rest = useCountdown();
+  useWakeLock(result === null);
   const [restLabel, setRestLabel] = useState('Recupero');
   const [warmMin, setWarmMin] = useState(() => warmupMinutesOf(profile));
   const warmItems = useMemo(() => warmup(profile, day, warmMin), [profile, day, warmMin]);
@@ -171,6 +174,11 @@ function WorkoutRunner({ profile, program, day }: { profile: Profile; program: P
                 value={[warmMin]}
                 onChange={([m]) => setWarmMin(m)}
               />
+              {!wakeLockSupported() && (
+                <div className="note small">
+                  Su questo telefono lo schermo può spegnersi durante i recuperi e il segnale non si sente. Per evitarlo: Impostazioni → Schermo e luminosità → Blocco automatico.
+                </div>
+              )}
             </div>
           }
         />
@@ -185,6 +193,11 @@ function WorkoutRunner({ profile, program, day }: { profile: Profile; program: P
           profile={profile}
           firstTime={firstTime.has(entries[cur.i].exerciseId)}
           onChange={(e) => setEntries((all) => all!.map((x, j) => (j === cur.i ? e : x)))}
+          rampUp={needsRampUp(entries.map((e) => e.exerciseId), cur.i)}
+          onRampDone={() => {
+            setRestLabel('Recupero breve');
+            rest.start(RAMP_REST_SEC);
+          }}
           onSetDone={(restSec, exerciseDone) => {
             if (exerciseDone) {
               const next = phases[phase + 1];
@@ -325,13 +338,24 @@ function GuidedList({
   );
 }
 
+/** "20 kg × 12, 10" — or one item per set when the weight changed during the exercise. */
+function lastText(sets: SetLog[], kind: ExerciseKind, assisted: boolean): string {
+  if (kind === 'tempo') return sets.map((s) => `${s.seconds ?? 0} s`).join(', ');
+  if (kind === 'corpo_libero') return `${sets.map((s) => s.reps).join(', ')} ripetizioni`;
+  const help = assisted ? ' di assistenza' : '';
+  if (sets.every((s) => s.weight === sets[0].weight)) return `${fmtKg(sets[0].weight)}${help} × ${sets.map((s) => s.reps).join(', ')}`;
+  return sets.map((s) => `${fmtKg(s.weight)}${help} × ${s.reps}`).join(' · ');
+}
+
 function ExerciseStep({
   entry,
   index,
   count,
   profile,
   firstTime,
+  rampUp,
   onChange,
+  onRampDone,
   onSetDone,
   onPrev,
   onNext,
@@ -341,7 +365,9 @@ function ExerciseStep({
   count: number;
   profile: Profile;
   firstTime: boolean;
+  rampUp: boolean;
   onChange: (e: ExerciseLog) => void;
+  onRampDone: () => void;
   onSetDone: (restSec: number, exerciseDone: boolean) => void;
   onPrev: () => void;
   onNext: () => void;
@@ -356,6 +382,21 @@ function ExerciseStep({
   const t = entry.target;
   const assisted = (ex.increment ?? 0) < 0;
   const allDone = entry.sets.every((s) => s.done);
+
+  // Ramp-up weights follow the working weight, but only once the user leaves the field:
+  // recalculating at every keystroke would move the page while typing.
+  const firstWeight = entry.sets[0]?.weight ?? 0;
+  const [rampBase, setRampBase] = useState(firstWeight);
+  useEffect(() => setRampBase(firstWeight), [entry.exerciseId]);
+  const ramp = rampUp ? rampUpSets(ex, rampBase) : [];
+  const rampDone = entry.rampDone ?? [];
+  const toggleRamp = (i: number) => {
+    const was = rampDone.includes(i);
+    onChange({ ...entry, rampDone: was ? rampDone.filter((x) => x !== i) : [...rampDone, i] });
+    if (!was) onRampDone();
+  };
+
+  const last = useLiveQuery(async () => lastPerformance(await db.sessions.toArray(), entry.exerciseId), [entry.exerciseId]);
 
   const update = (i: number, patch: Partial<ExerciseLog['sets'][number]>) =>
     onChange({ ...entry, sets: entry.sets.map((s, j) => (j === i ? { ...s, ...patch } : s)) });
@@ -406,7 +447,34 @@ function ExerciseStep({
           </div>
         )}
 
+        {last && (
+          <div className="small" style={{ marginTop: 12 }}>
+            <strong>L’ultima volta</strong> <span className="muted">({formatDate(last.date, { day: 'numeric', month: 'short' })})</span>: {lastText(last.sets, ex.kind, assisted)}
+          </div>
+        )}
+
+        {ramp.length > 0 && (
+          <div style={{ marginTop: 14 }}>
+            <strong>Serie di avvicinamento</strong>
+            <p className="tiny muted" style={{ margin: '2px 0 0' }}>Leggere, per abituare muscoli e articolazioni al peso. Non contano per i progressi.</p>
+            {ramp.map((r, i) => (
+              <div className="set-row ramp" key={i}>
+                <span className="grow">{fmtKg(r.weight)} × {r.reps} ripetizioni</span>
+                <button
+                  className="check"
+                  aria-pressed={rampDone.includes(i)}
+                  aria-label={`Avvicinamento ${i + 1} ${rampDone.includes(i) ? 'completato' : 'da completare'}`}
+                  onClick={() => toggleRamp(i)}
+                >
+                  <Icon name="check" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
         <div style={{ marginTop: 10 }}>
+          {ramp.length > 0 && <strong>Serie di lavoro</strong>}
           {entry.sets.map((s, i) => (
             <div className="set-row" key={i}>
               <span className="idx">{i + 1}</span>
@@ -416,6 +484,7 @@ function ExerciseStep({
                     inputMode="decimal"
                     value={String(s.weight).replace('.', ',')}
                     onChange={(e) => update(i, { weight: parseFloat(e.target.value.replace(',', '.')) || 0 })}
+                    onBlur={() => setRampBase(firstWeight)}
                     aria-label={`Serie ${i + 1}: ${assisted ? 'assistenza' : 'peso'} in kg`}
                   />
                   <span className="unit">{assisted ? 'kg assist.' : 'kg'}</span>

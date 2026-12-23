@@ -354,4 +354,15 @@ button[hidden], .bottone[hidden] { display: none !important; }
 .prec-succ small { font-size: 11px; color: var(--tenue); max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .prec-succ .posizione { font-size: 12px; color: var(--tenue); padding: 0 4px; }
 @media (max-width: 480px) { .prec-succ { width: 100%; justify-content: space-between; } .prec-succ .bottone { min-width: 0; flex: 1; } }
+/* ---- controlli e "cosa c'e' da fare" ---- */
+.msg { white-space: pre-line; }
+.msg.attenzione { background: #fff4d6; color: #5a4200; border-left: 4px solid var(--giallo); }
+#barra-annulla { width: max-content; }
+body.con-annulla #avvisi { bottom: 84px; }
+.griglia tfoot td.sotto-soglia { background: #f8d4d0; color: var(--rosso); }
+.da-fare { margin-bottom: 14px; }
+.da-fare-colonne { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 6px 22px; }
+.da-fare h3 { margin: 4px 0; font-size: 14px; }
+.da-fare li { margin-bottom: 3px; }
+.da-fare details { display: inline; } .da-fare summary { display: inline; cursor: pointer; text-decoration: underline; }
 </style>

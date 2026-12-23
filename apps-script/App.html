@@ -83,7 +83,7 @@ function api(azione, dati, silenzioso) {
 // Le pagine gia' viste si mostrano subito dalla memoria del browser (solo per questa scheda, mai su disco)
 // e intanto si chiede al server la versione aggiornata: se e' cambiata, la pagina si ridisegna da sola.
 var MEMORIA = {};
-var LETTURE = { situazione: 1, ruolino: 1, militari: 1, licenze: 1, servizi: 1, scadenze: 1, militareScheda: 1, cella: 1, avvio: 1, registro: 1, utenti: 1, riepilogoLicenze: 1 };
+var LETTURE = { situazione: 1, ruolino: 1, militari: 1, licenze: 1, servizi: 1, scadenze: 1, militareScheda: 1, cella: 1, avvio: 1, registro: 1, utenti: 1, licenzeRiepilogo: 1, fineAnno: 1, stampa: 1, anniArchiviati: 1, documento: 1 };
 
 function chiaveDati(azione, dati) { return azione + '|' + JSON.stringify(dati || {}); }
 
@@ -123,11 +123,30 @@ function precarica() {
 }
 
 function avviso(testo, errore) {
-  var d = document.createElement('div');
-  d.className = 'msg' + (errore ? ' error' : '');
+  var d = document.createElement('div'), box = document.getElementById('avvisi'), dlg = document.getElementById('dlg');
+  d.className = 'msg' + (errore === 'attenzione' ? ' attenzione' : errore ? ' error' : '');
   d.textContent = testo;
-  document.getElementById('avvisi').appendChild(d);
-  setTimeout(function () { d.remove(); }, errore ? 8000 : 3500);
+  (dlg.open ? dlg : document.body).appendChild(box); // con una finestra aperta l'avviso deve starle davanti
+  box.appendChild(d);
+  setTimeout(function () { d.remove(); }, errore === 'attenzione' ? 12000 : errore ? 8000 : 3500);
+}
+
+/** Avvisi che arrivano dal server dopo un salvataggio (residui sotto zero, pochi presenti). */
+function avvisiControlli(lista) {
+  if (lista && lista.length) avviso('Attenzione\n' + lista.slice(0, 6).join('\n') + (lista.length > 6 ? '\ne altri ' + (lista.length - 6) : ''), 'attenzione');
+}
+
+/** Salva; se il server segnala dei conflitti chiede conferma e riprova. Se si rinuncia la promessa viene rifiutata e non cambia niente. */
+function apiConControlli(azione, dati) {
+  return api(azione, dati).then(function (r) {
+    if (!r.daConfermare) return r;
+    if (!chiediConflitti(r.daConfermare, r.altri)) return Promise.reject(new Error('annullato'));
+    dati.conferma = true;
+    return api(azione, dati);
+  });
+}
+function chiediConflitti(lista, altri) {
+  return confirm('Attenzione:\n\n' + lista.join('\n') + (altri ? '\ne altri ' + altri : '') + '\n\nInserire comunque?');
 }
 
 function leggiFile(input) {
@@ -143,6 +162,7 @@ function leggiFile(input) {
 
 // ---------------------------------------------------------------- dialoghi e moduli
 function apriDialogo(html) { document.getElementById('dlg-corpo').innerHTML = html; var d = document.getElementById('dlg'); if (!d.open) d.showModal(); }
+document.getElementById('dlg').addEventListener('close', function () { document.body.appendChild(document.getElementById('avvisi')); });
 function chiudiDialogo() { var d = document.getElementById('dlg'); if (d.open) d.close(); }
 
 /** campi: [{n, l, t, v, o (opzioni), aiuto, req}] */
@@ -210,6 +230,7 @@ function attivita() {
 
 function svuotaIntestazione() {
   MEMORIA = {}; RU = null; MIL_CACHE = [];
+  azzeraAnnulla();
   var cr = document.getElementById('cerca-rapida'); if (cr) cr.remove();
   clearTimeout(TIMER_INATTIVITA);
   document.getElementById('menu').innerHTML = '';
@@ -378,6 +399,20 @@ function tastoRicerca(ev) {
 function main(html) { document.getElementById('main').innerHTML = html; }
 
 // ---------------------------------------------------------------- situazione
+function htmlDaFare(x, data) {
+  var chi = function (m) { return '<a href="#militare/' + esc(m.id) + '">' + esc(m.nome) + '</a>'; };
+  var giorno = function (s) { return ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'][giornoSett(s)] + ' ' + it(s).slice(0, 5); };
+  var lista = function (l) { return '<ul>' + l.map(function (v) { return '<li>' + v + '</li>'; }).join('') + '</ul>'; };
+  var nomi = function (l) { return l.length <= 5 ? l.map(chi).join(', ') : '<details><summary>' + l.length + ' militari</summary>' + l.map(chi).join(', ') + '</details>'; };
+  var vuoto = '<p class="vuoto">Nessuno.</p>';
+  return '<section class="riquadro da-fare no-stampa"><h2>Cosa c\'e\' da fare</h2><div class="da-fare-colonne">'
+    + '<div><h3>Montano ' + (data === oggi() ? 'domani, ' : '') + giorno(x.domani) + '</h3>' + (x.montano.length ? lista(x.montano.map(function (g) { return etichetta(g.codice) + ' ' + g.militari.map(chi).join(', '); })) : vuoto) + '</div>'
+    + '<div><h3>Rientrano entro ' + giorno(x.fine) + '</h3>' + (x.rientri.length ? lista(x.rientri.map(function (m) { return '<strong>' + giorno(m.data) + '</strong> ' + chi(m) + ' ' + etichetta(m.codice, m.localita); })) : vuoto) + '</div>'
+    + '<div><h3>Scadono entro ' + giorno(x.fine) + '</h3>' + (x.scadono.length ? lista(x.scadono.map(function (g) { return '<strong>' + giorno(g.data) + '</strong> ' + esc(g.tipo) + ': ' + nomi(g.militari); })) : '<p class="vuoto">Niente.</p>') + '</div>'
+    + (x.soglia ? '<div><h3>Presenti sotto ' + x.soglia + '</h3>' + (x.pochi.length ? lista(x.pochi.map(function (g) { return '<strong>' + giorno(g.data) + '</strong> <span class="negativo">' + g.presenti + ' presenti</span>'; })) : '<p class="vuoto">Nessun giorno.</p>') + '</div>' : '')
+    + '</div></section>';
+}
+
 function vistaSituazione(data) {
   data = data || oggi();
   leggiDati('situazione', { data: data, oggi: oggi() }, function (r) {
@@ -406,6 +441,7 @@ function vistaSituazione(data) {
       + '<div class="numero rosso"><span>' + nAss + '</span>Assenti</div>'
       + (r.festivo ? '<div class="numero"><span>' + r.liberi.length + '</span>Liberi dal servizio</div>' : '') + '</div>'
       + (r.festivo ? '<p class="avviso">Giorno festivo: in sede conta solo chi ha un servizio o un\'attivita\' inserita.</p>' : '')
+      + htmlDaFare(r.daFare, data)
       + '<div class="colonne"><section class="riquadro"><h2>Assenti</h2>' + elenco(r.assenti) + '</section>'
       + '<section class="riquadro"><h2>Fuori sede</h2>' + elenco(r.fuori) + '</section>'
       + '<section class="riquadro"><h2>Presenti in sede</h2><ul>' + (r.presenti.map(function (m) {
@@ -442,7 +478,7 @@ function vistaRuolino(anno, mese, idMil) {
   anno = Number(anno) || Number(o[0]); mese = Number(mese) || Number(o[1]);
   idMil = /^(mese|giorno|militare)$/.test(idMil || '') ? '' : (idMil || ''); // vecchi collegamenti
   leggiDati('ruolino', { anno: anno, mese: mese }, function (r) {
-    var stessa = RU && RU.anno === anno && RU.mese === mese && RU.param === idMil;
+    var stessa = RU && document.getElementById('griglia') && RU.anno === anno && RU.mese === mese && RU.param === idMil;
     RU = { anno: anno, mese: mese, giorni: r.giorni, militari: r.militari, celle: {}, archiviato: r.archiviato, param: idMil };
     r.impieghi.forEach(function (i) { (RU.celle[i.m + '|' + i.d] = RU.celle[i.m + '|' + i.d] || []).push(i); });
     disegnaBrogliaccio(stessa);
@@ -600,14 +636,13 @@ function aggiornaTotali() {
       if (lista.every(function (i) { return si(codice(i.c).presente_in_sede); })) n++;
     });
     var td = document.querySelector('td[data-tot="' + g.data + '"]');
-    if (td) td.textContent = n;
+    if (td) {
+      td.textContent = n;
+      var pochi = CFG.sogliaPresenti && !g.festivo && RU.mil.length === RU.militari.length && n < CFG.sogliaPresenti;
+      td.classList.toggle('sotto-soglia', !!pochi);
+      td.title = pochi ? 'Sotto la soglia di ' + CFG.sogliaPresenti + ' presenti' : '';
+    }
   });
-}
-
-/** dopo un servizio con smonto (guardie) aggiorna anche la casella del giorno successivo */
-function aggiornaSmonto(mId, data, cod) {
-  if (!si(codice(cod).rc_dopo)) return;
-  aggiornaGiornoDopo(mId, data);
 }
 
 function sostituisciCella(mId, data, lista) {
@@ -621,46 +656,46 @@ function sostituisciCella(mId, data, lista) {
   salvaRUinMemoria();
 }
 
-// ---- "Annulla": le ultime modifiche alle caselle si possono annullare per qualche secondo
-var ANNULLA = { celle: {}, timer: null };
+// ---- "Annulla": il server ricorda com'erano le caselle prima di ogni operazione (ids); qui si tiene solo l'elenco
+var ANNULLA = { ids: [], celle: {}, testo: '', timer: null };
 
-function copiaCella(mId, data) {
-  return (RU.celle[mId + '|' + data] || []).map(function (i) { return { c: i.c, l: i.l || '', q: i.q === undefined ? '' : i.q, n: i.n || '' }; });
+function azzeraAnnulla() { clearTimeout(ANNULLA.timer); ANNULLA = { ids: [], celle: {}, testo: '', timer: null }; mostraAnnulla(); }
+
+/** Operazione su una casella gia' salvata: si somma alle precedenti. */
+function annullabileCella(mId, data, id) {
+  if (!id) return;
+  if (ANNULLA.testo) azzeraAnnulla();
+  ANNULLA.celle[mId + '|' + data] = true; ANNULLA.ids.push(id);
+  mostraAnnulla();
 }
 
-/** Annota com'era una casella prima della modifica (e il giorno dopo, se c'e' di mezzo una guardia con smonto). */
-function ricordaPerAnnulla(mId, data, codici) {
-  var aggiungi = function (d) {
-    var k = mId + '|' + d;
-    if (!ANNULLA.celle[k] && RU.giorni.some(function (g) { return g.data === d; })) ANNULLA.celle[k] = { militare_id: mId, data: d, voci: copiaCella(mId, d) };
-  };
-  aggiungi(data);
-  var smonto = (codici || []).concat((RU.celle[mId + '|' + data] || []).map(function (i) { return i.c; }))
-    .some(function (c) { return c && si(codice(c).rc_dopo); });
-  if (smonto) aggiungi(piuGiorni(data, 1));
+/** Operazione su un periodo: sostituisce quello che c'era e resta annullabile per un minuto. */
+function annullabilePeriodo(testo, id) {
+  azzeraAnnulla();
+  if (!id) return;
+  ANNULLA.testo = testo; ANNULLA.ids = [id];
+  mostraAnnulla();
 }
 
 function mostraAnnulla() {
-  var n = Object.keys(ANNULLA.celle).length;
-  var bar = document.getElementById('barra-annulla');
+  var n = Object.keys(ANNULLA.celle).length, bar = document.getElementById('barra-annulla');
   if (!bar) { bar = document.createElement('div'); bar.id = 'barra-annulla'; document.body.appendChild(bar); }
-  if (!n) { bar.hidden = true; return; }
-  bar.hidden = false;
-  bar.innerHTML = '<span>' + (n === 1 ? '1 casella modificata' : n + ' caselle modificate') + '</span><button onclick="annullaModifiche()">Annulla</button>';
+  bar.hidden = !n && !ANNULLA.testo;
+  document.body.classList.toggle('con-annulla', !bar.hidden);
+  if (bar.hidden) return;
+  bar.innerHTML = '<span>' + esc(ANNULLA.testo || (n === 1 ? '1 casella modificata' : n + ' caselle modificate')) + '</span><button onclick="annullaModifiche()">Annulla</button>';
   clearTimeout(ANNULLA.timer);
-  ANNULLA.timer = setTimeout(function () { ANNULLA.celle = {}; mostraAnnulla(); }, 12000);
+  ANNULLA.timer = setTimeout(azzeraAnnulla, ANNULLA.testo ? 60000 : 12000);
 }
 
 function annullaModifiche() {
   if (CODA.ops.length) { inviaCoda().then(annullaModifiche, annullaModifiche); return; }
   if (CODA.inVolo) { var v = CODA.inVolo; CODA.inVolo = null; v.then(annullaModifiche, annullaModifiche); return; }
-  var celle = Object.keys(ANNULLA.celle).map(function (k) {
-    var c = ANNULLA.celle[k];
-    return { militare_id: c.militare_id, data: c.data, voci: c.voci.map(function (v) { return { codice: v.c, localita: v.l, quantita: v.q, note: v.n }; }) };
-  });
-  ANNULLA.celle = {}; mostraAnnulla();
-  if (!celle.length) return;
-  api('celleRipristina', { celle: celle }).then(function (n) { avviso('Annullate le modifiche su ' + n + ' caselle'); ricarica(); });
+  var ids = ANNULLA.ids.slice().reverse(); // dalla piu' recente
+  azzeraAnnulla();
+  document.querySelectorAll('.msg.attenzione').forEach(function (x) { x.remove(); }); // avvisi dell'operazione annullata
+  if (!ids.length) return;
+  api('annulla', { ids: ids }).then(function () { avviso('Annullato: tutto come prima'); MIL_CACHE = []; ricarica(); }, function () { ricarica(); });
 }
 
 // ---- inserimento con la barra dei codici: la casella cambia subito, il salvataggio avviene dietro le quinte
@@ -674,7 +709,8 @@ function applicaPennello(el) {
   if (!tipo || el.dataset.inCorso || el.classList.contains('fuori')) return;
   var mId = el.dataset.m, data = el.dataset.d, k = mId + '|' + data;
   if (!CODA.prima[k]) CODA.prima[k] = (RU.celle[k] || []).slice();
-  ricordaPerAnnulla(mId, data, [tipo]);
+  if (ANNULLA.testo) azzeraAnnulla();
+  ANNULLA.celle[k] = true;
   var loc = String(PENNELLO.loc || '').toUpperCase(), canc = tipo === '__cancella';
   var prima = RU.celle[k] || [];
   var provvisoria = canc ? [] : (PENNELLO.sost ? [] : prima.filter(function (x) { return x.c !== tipo; }))
@@ -693,18 +729,32 @@ function inviaCoda() {
   if (!CODA.ops.length) return Promise.resolve();
   var ops = CODA.ops, prima = CODA.prima;
   CODA.ops = []; CODA.prima = {};
-  return (CODA.inVolo = api('celleSalva', { operazioni: ops }, true).then(function (r) {
+  return (CODA.inVolo = salvaCelle(ops, prima, false));
+}
+
+function salvaCelle(ops, prima, conferma) {
+  var lascia = function (k) { delete ANNULLA.celle[k]; };
+  return api('celleSalva', { operazioni: ops, conferma: conferma }, true).then(function (r) {
+    if (r.annulla) ANNULLA.ids.push(r.annulla);
     Object.keys(r.celle).forEach(function (k) { var p = k.split('|'); sostituisciCella(p[0], p[1], r.celle[k]); });
-    if (r.errori.length) {
-      r.errori.forEach(function (e) { if (prima[e.k]) { var p = e.k.split('|'); sostituisciCella(p[0], p[1], r.celle[e.k] || prima[e.k]); } delete ANNULLA.celle[e.k]; });
-      mostraAnnulla();
-      avviso(r.errori.length === 1 ? r.errori[0].errore : r.errori.length + ' caselle non salvate: ' + r.errori[0].errore, true);
-    }
+    r.errori.forEach(function (e) { lascia(e.k); });
+    if (r.errori.length) avviso(r.errori.length === 1 ? r.errori[0].errore : r.errori.length + ' caselle non salvate: ' + r.errori[0].errore, true);
+    avvisiControlli(r.avvisi);
     if (r.perdeForza) { avviso('Non piu\' in forza da quel giorno'); ricarica(); }
-  }, function () {
-    Object.keys(prima).forEach(function (k) { var p = k.split('|'); sostituisciCella(p[0], p[1], prima[k]); delete ANNULLA.celle[k]; });
+    var no = r.daConfermare;
+    if (no.length) {
+      if (chiediConflitti(no.slice(0, 8).map(function (x) { return x.testo; }), Math.max(0, no.length - 8))) {
+        var quali = {};
+        no.forEach(function (x) { quali[x.k] = true; });
+        return salvaCelle(ops.filter(function (o) { return quali[o.militare_id + '|' + o.data]; }), r.celle, true);
+      }
+      no.forEach(function (x) { lascia(x.k); });
+    }
     mostraAnnulla();
-  }));
+  }, function () {
+    Object.keys(prima).forEach(function (k) { var p = k.split('|'); sostituisciCella(p[0], p[1], prima[k]); lascia(k); });
+    mostraAnnulla();
+  });
 }
 
 function collegaGriglia() {
@@ -763,16 +813,15 @@ function dialogoCella(mId, data) {
       if (vecchio) { d.id = vecchio.id; d.al = ''; }
       if (d.al && d.al < data) { avviso('La data finale e\' precedente al giorno della casella', true); return; }
       var perde = si(codice(d.codice).perde_forza);
-      if (!d.al && !perde) ricordaPerAnnulla(mId, data, [d.codice]);
-      return api('cellaSalva', d).then(function (l) {
-        if (!d.al && !perde) mostraAnnulla();
-        if (d.al || perde) {
-          chiudiDialogo(); avviso(perde ? nomeMil(m) + ': non e\' piu\' in forza dal ' + it(data) : 'Periodo inserito'); ricarica();
-        } else {
-          sostituisciCella(mId, data, l);
-          if (si(codice(d.codice).rc_dopo) || (vecchio && si(codice(vecchio.c).rc_dopo))) aggiornaGiornoDopo(mId, data);
-          dialogoCella(mId, data);
-        }
+      if (d.al || perde) {
+        d.militari = [mId]; d.dal = data;
+        return salvaPeriodo(d).then(ricarica);
+      }
+      return apiConControlli('cellaSalva', d).then(function (r) {
+        chiudiDialogo();
+        sostituisciCella(mId, data, r.lista);
+        if (si(codice(d.codice).rc_dopo) || (vecchio && si(codice(vecchio.c).rc_dopo))) aggiornaGiornoDopo(mId, data);
+        annullabileCella(mId, data, r.annulla); avvisiControlli(r.avvisi);
       });
     });
   });
@@ -807,19 +856,41 @@ function aggiornaGiornoDopo(mId, data) {
 function eliminaVoci(ids) {
   var mId = RU.dlg.m, data = RU.dlg.d;
   if (!ids.length || !confirm('Eliminare ' + ids.length + ' codici?')) return;
-  ricordaPerAnnulla(mId, data);
-  api('cellaElimina', { militare_id: mId, data: data, ids: ids }).then(function (l) { chiudiDialogo(); sostituisciCella(mId, data, l); aggiornaGiornoDopo(mId, data); mostraAnnulla(); });
+  togliDaCella(mId, data, ids);
 }
 function cancellaPeriodoDa(mId, data) {
   var al = document.getElementById('canc-al').value;
   if (al && al < data) { avviso('La data finale e\' precedente al giorno della casella', true); return; }
   if (!confirm('Cancellare tutti i codici dal ' + it(data) + (al ? ' al ' + it(al) : ' in avanti') + '?')) return;
-  api('periodoElimina', { militari: [mId], dal: data, al: al }).then(function (n) { chiudiDialogo(); avviso('Cancellati ' + n + ' codici'); ricarica(); });
+  cancellaPeriodo({ militari: [mId], dal: data, al: al }).then(ricarica);
 }
 function svuotaCella(mId, data) {
   if (!confirm('Cancellare tutti i codici di questa casella?')) return;
-  ricordaPerAnnulla(mId, data);
-  api('cellaElimina', { militare_id: mId, data: data }).then(function (l) { chiudiDialogo(); sostituisciCella(mId, data, l); aggiornaGiornoDopo(mId, data); mostraAnnulla(); });
+  togliDaCella(mId, data);
+}
+/** ids vuoto = tutta la casella */
+function togliDaCella(mId, data, ids) {
+  api('cellaElimina', { militare_id: mId, data: data, ids: ids }).then(function (r) {
+    chiudiDialogo(); sostituisciCella(mId, data, r.lista); aggiornaGiornoDopo(mId, data); annullabileCella(mId, data, r.annulla);
+  });
+}
+
+/** Inserisce un periodo (o la perdita della forza) con controlli, avvisi e "Annulla". */
+function salvaPeriodo(d) {
+  return apiConControlli('periodo', d).then(function (r) {
+    var perde = si(codice(d.codice).perde_forza);
+    chiudiDialogo();
+    if (perde) MIL_CACHE = [];
+    annullabilePeriodo(perde ? d.codice + ' dal ' + it(d.dal) : d.codice + ': ' + r.n + (r.n === 1 ? ' giorno inserito' : ' giorni inseriti'), r.annulla);
+    if (!r.annulla) avviso('Inserito');
+    avvisiControlli(r.avvisi);
+  });
+}
+function cancellaPeriodo(d) {
+  return api('periodoElimina', d).then(function (r) {
+    chiudiDialogo();
+    if (r.annulla) annullabilePeriodo('Cancellati ' + r.n + ' codici', r.annulla); else avviso('Cancellati ' + r.n + ' codici');
+  });
 }
 
 /** opz: { codice, titolo, restaQui (dopo il salvataggio resta sulla pagina) } */
@@ -844,14 +915,10 @@ function dialogoPeriodo(mId, opz) {
       if (!d.militari.length) { avviso('Scegli almeno un militare', true); return; }
       if (d.azione === 'cancella') {
         if (!confirm('Cancellare ' + (d.codice || 'tutti i codici') + ' dal ' + it(d.dal) + (d.al ? ' al ' + it(d.al) : ' in avanti') + ' per ' + d.militari.length + ' militari?')) return;
-        return api('periodoElimina', d).then(function (n) { chiudiDialogo(); avviso('Cancellati ' + n + ' codici'); vai(); });
+        return cancellaPeriodo(d).then(vai);
       }
       if (!d.codice) { avviso('Scegli il codice da inserire', true); return; }
-      return api('periodo', d).then(function (n) {
-        chiudiDialogo();
-        avviso(si(codice(d.codice).perde_forza) ? n + ' militari non piu\' in forza dal ' + it(d.dal) : 'Inseriti ' + n + ' giorni di ' + d.codice);
-        vai();
-      });
+      return salvaPeriodo(d).then(vai);
     });
   });
 }
@@ -991,15 +1058,29 @@ function htmlCmd(m) {
     else if (giorni <= 90) { stato = 'scade tra ' + giorni + ' giorni'; cls = 'st-in_scadenza'; }
     else { stato = 'valido'; cls = 'st-valida'; }
   }
-  return '<h3>Documento militare (CMD)</h3>' + (vuoto ? '<p class="vuoto">Non inserito.' + (puo('Operatore') ? ' Usa "Modifica anagrafica".' : '') + '</p>'
+  return '<h3>Documento militare (CMD)' + (puo('Operatore') ? ' <button class="link piccolo" onclick="dialogoCmd(' + J(m.id) + ')">' + (vuoto ? 'inserisci' : 'modifica') + '</button>' : '') + '</h3>' + (vuoto ? '<p class="vuoto">Non inserito.</p>'
     : '<dl class="dati"><dt>Numero</dt><dd>' + (esc(m.cmd_numero) || '-') + '</dd><dt>Ente di rilascio</dt><dd>' + (esc(m.cmd_ente) || '-') + '</dd>'
       + '<dt>Rilasciato il</dt><dd>' + (it(m.cmd_rilascio) || '-') + '</dd><dt>Scade il</dt><dd>' + (m.cmd_scadenza ? '<span class="cmd-stato ' + cls + '">' + it(m.cmd_scadenza) + ' (' + stato + ')</span>' : '-') + '</dd></dl>');
+}
+
+/** Solo i dati del CMD, dalla scheda o dalla pagina Scadenze. */
+function dialogoCmd(id) {
+  var m = MIL_CACHE.filter(function (x) { return x.id === id; })[0];
+  apriDialogo(modulo('Documento militare (CMD) - ' + nomeMil(m), [
+    { n: 'cmd_numero', l: 'Numero', v: m.cmd_numero }, { n: 'cmd_ente', l: 'Ente di rilascio', v: m.cmd_ente },
+    { n: 'cmd_rilascio', l: 'Data di rilascio', t: 'date', v: m.cmd_rilascio }, { n: 'cmd_scadenza', l: 'Data di scadenza', t: 'date', v: m.cmd_scadenza }
+  ]));
+  alSalva(function (d) {
+    d.id = id; d.cognome = m.cognome;
+    return api('militareSalva', d).then(function () { chiudiDialogo(); MIL_CACHE = []; avviso('Salvato'); ricarica(); });
+  });
 }
 
 function vistaMilitare(id, anno) {
   anno = Number(anno) || Number(oggi().slice(0, 4));
   Promise.all([api('militareScheda', { id: id, anno: anno, oggi: oggi() }), MIL_CACHE.length ? Promise.resolve(MIL_CACHE) : api('militari', {}, true)]).then(function (res) {
-    var r = res[0], m = r.militare; MIL_CACHE = res[1];
+    var r = res[0], m = r.militare;
+    MIL_CACHE = res[1].map(function (x) { return x.id === m.id ? m : x; }); // "Modifica anagrafica" parte sempre dai dati appena letti
     var mod = puo('Operatore');
     var h = '<div class="torna"><button class="bottone" onclick="tornaIndietro()">Indietro</button>' + htmlPrecSucc(m, anno) + '</div>'
       + '<div class="intestazione"><h1>' + esc(nomeMil(m)) + '</h1><div class="naviga">'
@@ -1070,8 +1151,8 @@ function dialogoCongedo(mId, cod) {
   ]));
   alSalva(function (d) {
     if (!confirm('Confermi il congedo dal ' + it(d.dal) + '?')) return;
-    return api('periodo', { militari: [mId], codice: cod, dal: d.dal, al: d.dal, localita: '', note: d.note, escludiFestivi: false, sostituisci: true })
-      .then(function () { chiudiDialogo(); avviso('Congedo registrato'); RU = null; MIL_CACHE = []; ricarica(); });
+    return salvaPeriodo({ militari: [mId], codice: cod, dal: d.dal, al: d.dal, localita: '', note: d.note, escludiFestivi: false, sostituisci: true })
+      .then(function () { RU = null; ricarica(); });
   });
 }
 
@@ -1363,14 +1444,19 @@ function vistaServizi(anno, mese, categoria) {
 // ---------------------------------------------------------------- scadenze
 function vistaScadenze() {
   leggiDati('scadenze', { oggi: oggi() }, function (r) {
-    MIL_CACHE = MIL_CACHE.length ? MIL_CACHE : r.militari;
+    // dati freschi per chi e' in forza, senza perdere dalla memoria chi non lo e' piu'
+    var freschi = {};
+    r.militari.forEach(function (m) { freschi[m.id] = m; });
+    MIL_CACHE = MIL_CACHE.length ? MIL_CACHE.map(function (m) { return freschi[m.id] || m; }) : r.militari;
     var mod = puo('Operatore');
     var h = '<div class="intestazione"><h1>Scadenze</h1><div class="naviga">' + (mod ? '<button class="bottone primario" onclick="dialogoScadenza()">+ Registra scadenza</button>' : '')
       + (puo('Amministratore') ? '<a class="bottone" href="#config/TipiScadenza">Tipi di scadenza</a>' : '') + '</div></div>'
       + '<p class="legenda-stati"><span class="st-scaduta">scaduta</span> <span class="st-in_scadenza">in scadenza</span> <span class="st-valida">valida</span> <span class="st-mancante">mancante</span> <span class="legenda-nota">doc = scarica il documento · rinnova = registra il rinnovo</span></p>'
-      + '<div class="contenitore-griglia" style="max-height:none"><table class="tabella matrice"><tr><th>Militare</th>' + r.tipi.map(function (t) { return '<th>' + esc(t.nome) + (si(t.anno_solare) ? '<br><small>anno solare</small>' : t.validita_mesi ? '<br><small>' + esc(t.validita_mesi) + ' mesi</small>' : '') + '</th>'; }).join('') + '</tr>'
+      + '<div class="contenitore-griglia" style="max-height:none"><table class="tabella matrice"><tr><th>Militare</th><th>CMD<br><small>documento</small></th>' + r.tipi.map(function (t) { return '<th>' + esc(t.nome) + (si(t.anno_solare) ? '<br><small>anno solare</small>' : t.validita_mesi ? '<br><small>' + esc(t.validita_mesi) + ' mesi</small>' : '') + '</th>'; }).join('') + '</tr>'
       + r.militari.map(function (m) {
-        return '<tr><td><a href="#militare/' + esc(m.id) + '">' + esc(m.grado + ' ' + m.cognome) + '</a></td>' + r.tipi.map(function (t) {
+        return '<tr><td><a href="#militare/' + esc(m.id) + '">' + esc(m.grado + ' ' + m.cognome) + '</a></td>'
+          + '<td class="st-' + (r.cmd[m.id] || '') + '">' + (mod ? '<button class="link' + (r.cmd[m.id] ? '' : ' vuoto') + '" onclick="dialogoCmd(' + J(m.id) + ')">' + (it(m.cmd_scadenza) || '+') + '</button>' : it(m.cmd_scadenza)) + '</td>'
+          + r.tipi.map(function (t) {
           var s = r.ultime[m.id + '|' + t.nome];
           var stato = s ? s.stato : (si(t.obbligatoria) ? 'mancante' : '');
           var dentro = s ? (mod ? '<button class="link" onclick="dialogoScadenza(' + J(s) + ')">' + (it(s.data_scadenza) || 'senza data') + '</button>' : (it(s.data_scadenza) || 'senza data'))
@@ -1419,6 +1505,7 @@ var CONFIG_TAB = {
   Contatori: { titolo: 'Contatori licenze / recuperi', chiave: 'nome', lista: function () { return CFG.contatori; } },
   Gradi: { titolo: 'Gradi', chiave: 'sigla', lista: function () { return CFG.gradi; } },
   Orario: { titolo: 'Orario di lavoro' },
+  Controlli: { titolo: 'Controlli' },
   Archivio: { titolo: 'Archivio anni' }
 };
 
@@ -1428,7 +1515,7 @@ function vistaConfig(tab) {
   var adm = puo('Amministratore'), def = CONFIG_TAB[tab];
   var h = '<div class="schede">' + Object.keys(CONFIG_TAB).map(function (k) { return '<a class="' + (k === tab ? 'attiva' : '') + '" href="#config/' + k + '">' + CONFIG_TAB[k].titolo + '</a>'; }).join('') + '</div>'
     + '<div class="intestazione"><h1>' + def.titolo + '</h1><div class="naviga">'
-    + (adm && tab !== 'Orario' && tab !== 'Archivio' ? bottoneSel('cfg', 'Elimina selezionati', 'eliminaConfigSel') + '<button class="bottone primario" onclick="dialogoConfig(' + J(tab) + ')">+ Aggiungi</button>' : '')
+    + (adm && tab !== 'Orario' && tab !== 'Controlli' ? bottoneSel('cfg', 'Elimina selezionati', 'eliminaConfigSel') + '<button class="bottone primario" onclick="dialogoConfig(' + J(tab) + ')">+ Aggiungi</button>' : '')
     + (adm ? '<button class="bottone" onclick="backupOra()">Backup ora</button>' : '') + '</div></div><table class="tabella">';
   var mod = function (v) { return adm ? '<button class="link" onclick="dialogoConfig(' + J(tab) + ',' + J(v) + ')">modifica</button>' : ''; };
   var cs = function (v) { return adm ? '<td>' + sel('cfg', v) + '</td>' : ''; }, ct = adm ? '<th>' + selTutti('cfg') + '</th>' : '';
@@ -1451,6 +1538,11 @@ function vistaConfig(tab) {
     h += '<tr>' + ct + '<th>Sigla</th><th>Descrizione</th><th>Ordine</th><th></th></tr>' + CFG.gradi.map(function (g) {
       return '<tr>' + cs(g.sigla) + '<td>' + esc(g.sigla) + '</td><td>' + esc(g.descrizione) + '</td><td>' + esc(g.ordine) + '</td><td>' + mod(g.sigla) + '</td></tr>';
     }).join('');
+  } else if (tab === 'Controlli') {
+    h += '<tr><th>Controllo</th><th>Quando avvisa</th><th></th></tr>'
+      + '<tr><td>Presenti in sede</td><td>' + (CFG.sogliaPresenti ? 'Nei giorni feriali con meno di <strong>' + CFG.sogliaPresenti + '</strong> presenti' : 'Spento: indica il numero minimo per attivarlo') + '</td><td>' + (adm ? '<button class="link" onclick="dialogoControlli()">modifica</button>' : '') + '</td></tr>'
+      + '<tr><td>Servizi e assenze</td><td>Sempre: servizio a chi e\' assente o fuori sede, assenza sopra un servizio, smonto che cancella il giorno dopo. Chiede conferma prima di salvare.</td><td></td></tr>'
+      + '<tr><td>Residui</td><td>Sempre: licenze o recuperi che vanno sotto zero, per chi ha una spettanza inserita.</td><td></td></tr>';
   } else {
     var o = CFG.orario;
     h += '<tr><th>Lun</th><th>Mar</th><th>Mer</th><th>Gio</th><th>Ven</th><th>Sab</th><th>Dom</th><th>Festivi</th><th></th></tr><tr>'
@@ -1540,6 +1632,10 @@ function eliminaConfig(tab, valori, conferma) {
 }
 var CONFIG_ATTIVA = "Codici";
 function eliminaConfigSel(valori) { eliminaConfig(CONFIG_ATTIVA, valori); }
+function dialogoControlli() {
+  apriDialogo(modulo('Presenti in sede', [{ n: 'soglia_presenti', l: 'Numero minimo di presenti nei giorni feriali', t: 'number', v: CFG.sogliaPresenti || '', aiuto: 'Vuoto = controllo spento. I presenti sono quelli di Dati della forza (effettivi ed extra).' }]));
+  alSalva(function (d) { return api('controlliSalva', d).then(function () { chiudiDialogo(); avviso('Salvato'); return ricaricaConfig().then(ricarica); }); });
+}
 function dialogoOrario() {
   var o = CFG.orario, nomi = { lun: "Lunedi'", mar: "Martedi'", mer: "Mercoledi'", gio: "Giovedi'", ven: "Venerdi'", sab: 'Sabato', dom: 'Domenica' };
   apriDialogo(modulo('Orario di lavoro (ore per giorno)', Object.keys(nomi).map(function (g) { return { n: g, l: nomi[g], t: 'number', v: o[g] }; })

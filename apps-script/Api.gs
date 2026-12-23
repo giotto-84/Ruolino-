@@ -11,8 +11,8 @@
  */
 
 /** Numero di versione del programma: va aumentato a ogni aggiornamento (elenco delle versioni nel LEGGIMI). */
-var VERSIONE = '2.6';
-var DATA_VERSIONE = '01/12/2026';
+var VERSIONE = '2.7';
+var DATA_VERSIONE = '23/12/2026';
 
 function doGet() {
   var pagina = HtmlService.createTemplateFromFile('Index').evaluate()
@@ -394,6 +394,7 @@ function configurazione_() {
       lun: imp.ore_lun, mar: imp.ore_mar, mer: imp.ore_mer, gio: imp.ore_gio,
       ven: imp.ore_ven, sab: imp.ore_sab, dom: imp.ore_dom, festivi_zero: imp.festivi_zero
     },
+    sogliaPresenti: sogliaPresenti_(),
     cartellaUrl: ''
   };
 }
@@ -550,9 +551,56 @@ function situazione_(d) {
   });
   var sc = statoScadenze_(d.oggi || giorno);
   return {
+    daFare: daFare_(giorno, sc),
     forza: militari.length, presenti: presenti, servizio: servizio, assenti: assenti, fuori: fuori,
     liberi: liberi, festivo: festivo, elenco: elenco,
     scadute: sc.scadute, inScadenza: sc.inScadenza, mancanti: sc.mancanti.length
+  };
+}
+
+/**
+ * "Cosa c'e' da fare" visto dal giorno indicato: servizi del giorno dopo, rientri e scadenze dei 7 giorni successivi,
+ * giorni feriali sotto la soglia dei presenti.
+ */
+function daFare_(giorno, sc) {
+  var domani = aggiungiGiorni_(giorno, 1), fine = aggiungiGiorni_(giorno, 7), limite = aggiungiGiorni_(giorno, 30);
+  var codici = mappa_(leggi_('Codici'), 'codice'), celle = {}, montano = {}, rientri = [];
+  var militari = militariOrdinati_().filter(function (m) { return inForza_(m, giorno, fine); });
+  impieghiPeriodo_(giorno, limite).forEach(function (i) {
+    if (codici[i.codice] && i.codice !== 'NOTA') (celle[i.militare_id + '|' + i.data] = celle[i.militare_id + '|' + i.data] || []).push(i);
+  });
+  militari.forEach(function (m) {
+    var lista = function (g) { return celle[m.id + '|' + g] || []; };
+    lista(domani).forEach(function (i) {
+      if (codici[i.codice].categoria === 'SER') (montano[i.codice] = montano[i.codice] || []).push({ id: m.id, nome: nomeMil_(m) });
+    });
+    // rientro = primo giorno in cui torna davvero: salto RC e festivi vuoti (licenza fino a venerdi' -> rientra lunedi')
+    var via = function (g) { return lista(g).filter(function (i) { return !vero_(codici[i.codice].presente_in_sede) && i.codice !== 'RC' && !vero_(codici[i.codice].perde_forza); })[0]; };
+    var fermo = function (g) { return lista(g).length ? lista(g).some(function (i) { return i.codice === 'RC'; }) : festivo_(g); };
+    for (var g = giorno; g < fine; g = aggiungiGiorni_(g, 1)) {
+      var v = via(g);
+      if (!v) continue;
+      var r = aggiungiGiorni_(g, 1);
+      while (r <= limite && !via(r) && fermo(r)) r = aggiungiGiorni_(r, 1);
+      if (r <= fine && !via(r) && inForza_(m, r)) rientri.push({ id: m.id, nome: nomeMil_(m), codice: v.codice, localita: v.localita, data: r });
+      g = aggiungiGiorni_(r, -1);
+    }
+  });
+  var gruppi = {}, scadono = [];
+  sc.tutte.forEach(function (s) {
+    if (s.data_scadenza < giorno || s.data_scadenza > fine) return;
+    var k = s.data_scadenza + '|' + s.tipo;
+    if (!gruppi[k]) scadono.push(gruppi[k] = { tipo: s.tipo, data: s.data_scadenza, militari: [] });
+    gruppi[k].militari.push({ id: s.militare_id, nome: s.militare });
+  });
+  var prossimi = [];
+  for (var x = domani; x <= fine; x = aggiungiGiorni_(x, 1)) prossimi.push(x);
+  return {
+    domani: domani, fine: fine,
+    montano: ordina_(leggi_('Codici'), 'ordine').filter(function (c) { return montano[c.codice]; }).map(function (c) { return { codice: c.codice, militari: montano[c.codice] }; }),
+    rientri: rientri.sort(function (a, b) { return a.data.localeCompare(b.data); }),
+    scadono: scadono.sort(function (a, b) { return a.data.localeCompare(b.data); }),
+    soglia: sogliaPresenti_(), pochi: sottoSoglia_(prossimi)
   };
 }
 
@@ -701,46 +749,44 @@ function cellaSalva_(d, utente) {
 }
 
 /**
- * "Annulla": rimette le caselle com'erano prima (celle = [{militare_id, data, voci: [{codice, localita, quantita, note}]}]).
- * Gli smonti delle guardie e la perdita della forza vengono ricalcolati come per un inserimento normale.
- */
-function celleRipristina_(d, utente) {
-  var celle = d.celle || [];
-  if (!celle.length) throw new Error('Niente da annullare');
-  celle.forEach(function (c) { verificaNonArchiviato_(c.data); militareDa_(c.militare_id); });
-  // in ordine di data: lo smonto di una guardia ripristinata non deve coprire il giorno dopo gia' ripristinato
-  celle = celle.slice().sort(function (x, y) { return String(x.data).localeCompare(String(y.data)); });
-  if (celle.length > 400) throw new Error('Troppe caselle da annullare');
-  celle.forEach(function (c) {
-    eliminaImpieghi_(function (i) { return i.militare_id === String(c.militare_id) && i.data === c.data; });
-    (c.voci || []).forEach(function (v) {
-      cellaSalva_({ militare_id: c.militare_id, data: c.data, codice: v.codice, localita: v.localita || '',
-        quantita: v.quantita === undefined ? '' : v.quantita, note: v.note || '' }, utente);
-    });
-  });
-  registra_('Annullate le ultime modifiche su ' + celle.length + ' caselle');
-  return celle.length;
-}
-
-/**
  * Salvataggio raggruppato dell'inserimento rapido: i tocchi fatti in pochi istanti arrivano insieme.
  * operazioni = [{militare_id, data, codice ('' = svuota la casella), localita, sostituisci}]
- * Restituisce le caselle aggiornate (anche il giorno dopo, per gli smonti) e gli eventuali errori casella per casella.
+ * Restituisce le caselle aggiornate (anche il giorno dopo, per gli smonti), gli eventuali errori casella per casella
+ * e quelle non salvate perche' da confermare (vanno rimandate con conferma: true).
  */
 function celleSalva_(d, utente) {
   var ops = d.operazioni || [];
-  if (!ops.length) return { celle: {}, errori: [] };
+  if (ops.some(function (o) { return !dataValida_(o.data); })) throw new Error('Data non valida');
+  var x = conAnnulla_(ops.map(function (o) { return { ids: [String(o.militare_id)], dal: o.data, al: aggiungiGiorni_(o.data, 1) }; }), utente,
+    function () { return celleEsegui_(d, utente); });
+  var messi = {}, chiavi = {};
+  x.r.fatte.forEach(function (o) { if (o.codice) { messi[o.codice] = true; chiavi[o.militare_id + '|' + o.data] = true; } });
+  delete x.r.fatte;
+  x.r.annulla = x.annulla;
+  x.r.avvisi = avvisiDopo_(Object.keys(messi), Object.keys(chiavi));
+  return x.r;
+}
+
+function celleEsegui_(d, utente) {
+  var ops = d.operazioni || [];
+  if (!ops.length) return { celle: {}, errori: [], daConfermare: [], fatte: [] };
   if (ops.length > 200) throw new Error('Troppe caselle in una volta');
-  var codici = mappa_(leggi_('Codici'), 'codice'), toccate = {}, errori = [], perde = false;
+  var codici = mappa_(leggi_('Codici'), 'codice'), toccate = {}, errori = [], daConfermare = [], fatte = [], perde = false;
   ops.forEach(function (o) {
     var k = o.militare_id + '|' + o.data;
     try {
       if (!o.codice) {
         cellaElimina_({ militare_id: o.militare_id, data: o.data });
       } else {
+        if (!d.conferma && codici[o.codice]) {
+          verificaGiorno_(codici[o.codice], o.data); verificaRcFest_(o.codice, [k]);
+          var no = conflitti_(o.codice, [k]);
+          if (no.length) { daConfermare.push({ k: k, testo: no.join('; ') }); toccate[k] = true; return; }
+        }
         cellaSalva_({ militare_id: o.militare_id, data: o.data, codice: o.codice, localita: o.localita || '', sostituisci: !!o.sostituisci }, utente);
         if (codicePerdeForza_(o.codice)) perde = true;
       }
+      fatte.push(o);
       toccate[k] = true;
       toccate[o.militare_id + '|' + aggiungiGiorni_(o.data, 1)] = true; // smonto (messo o tolto)
     } catch (e) {
@@ -753,7 +799,7 @@ function celleSalva_(d, utente) {
     var p = k.split('|');
     try { celle[k] = impieghiCella_(p[0], p[1]); } catch (e) { /* giorno archiviato o militare rimosso */ }
   });
-  return { celle: celle, errori: errori, perdeForza: perde };
+  return { celle: celle, errori: errori, daConfermare: daConfermare, fatte: fatte, perdeForza: perde };
 }
 
 function cellaElimina_(d) {
@@ -767,31 +813,222 @@ function cellaElimina_(d) {
   return impieghiCella_(m.id, d.data);
 }
 
-function periodo_(d, utente) {
-  verificaNonArchiviato_(d.dal); verificaNonArchiviato_(d.al);
-  if (codicePerdeForza_(d.codice)) {
-    // congedo/trasferimento: vale dal giorno indicato in avanti
-    if (!dataValida_(d.dal)) throw new Error('Data non valida');
-    (d.militari || []).forEach(function (id) {
-      cellaSalva_({ militare_id: id, data: d.dal, codice: d.codice, localita: d.localita, note: d.note || '', sostituisci: true }, utente);
-    });
-    return (d.militari || []).length;
+// ---------------------------------------------------------------------------
+// "Annulla": fotografia esatta delle caselle prima di un'operazione, tenuta 10 minuti sul server.
+// Vale per l'inserimento rapido, le caselle e i periodi. zone = [{ids: [militari], dal, al}]
+// ---------------------------------------------------------------------------
+var ANNULLA_SECONDI = 10 * 60, SEMPRE = '9999-12-31';
+
+function foto_(zone) {
+  var per = {};
+  zone.forEach(function (z) { z.ids.forEach(function (id) { (per[id] = per[id] || []).push(z); }); });
+  var testo = function (nome) { return function (o) { return JSON.stringify(TABELLE[nome].map(function (c) { return String(o[c] === undefined ? '' : o[c]); })); }; };
+  return {
+    impieghi: leggi_('Impieghi').filter(function (i) {
+      return (per[i.militare_id] || []).some(function (z) { return i.data >= z.dal && i.data <= z.al; });
+    }).map(testo('Impieghi')).sort(),
+    militari: leggi_('Militari').filter(function (m) { return per[m.id]; }).map(function (m) { return [m.id, m.stato, m.data_uscita]; })
+  };
+}
+
+function firma_(foto) {
+  return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify(foto), Utilities.Charset.UTF_8));
+}
+
+/** Esegue un'operazione ricordando com'erano le caselle. Restituisce {r: risultato, annulla: identificativo ('' se non e' stato possibile)}. */
+function conAnnulla_(zone, utente, operazione) {
+  var prima = foto_(zone), r = operazione(), dopo = foto_(zone), id = '';
+  if (firma_(prima) !== firma_(dopo)) {
+    id = Utilities.getUuid();
+    if (!memoriaGrande_('ann_' + id, JSON.stringify({ u: utente.email, zone: zone, prima: prima, dopo: firma_(dopo) }), ANNULLA_SECONDI)) id = '';
   }
-  if (!dataValida_(d.al)) throw new Error('Indicare la data finale del periodo');
-  if (!dataValida_(d.dal) || d.al < d.dal) throw new Error('Date non valide');
-  if (giorniTra_(d.dal, d.al) > 366) throw new Error('Periodo troppo lungo (massimo un anno)');
+  return { r: r, annulla: id };
+}
+
+/** Rimette tutto com'era. ids dall'operazione piu' recente alla piu' vecchia. Se nel frattempo le caselle sono cambiate, non tocca niente. */
+function annulla_(d, utente) {
+  var ids = d.ids || [], tot = 0;
+  if (!ids.length) throw new Error('Niente da annullare');
+  ids.forEach(function (id) {
+    var t = leggiMemoriaGrande_('ann_' + id), x = t && JSON.parse(t);
+    if (!x || x.u !== utente.email) throw new Error('Non si puo\' piu\' annullare: e\' passato troppo tempo.');
+    var ora = foto_(x.zone);
+    if (firma_(ora) !== x.dopo) throw new Error('Non annullato: nel frattempo quelle caselle sono state modificate. Correggile dal brogliaccio.');
+    var prima = {}, adesso = {}, campi = TABELLE.Impieghi;
+    x.prima.impieghi.forEach(function (s) { prima[s] = true; });
+    ora.impieghi.forEach(function (s) { adesso[s] = true; });
+    var via = {}, torna = x.prima.impieghi.filter(function (s) { return !adesso[s]; });
+    ora.impieghi.forEach(function (s) { if (!prima[s]) via[JSON.parse(s)[0]] = true; });
+    elimina_('Impieghi', function (i) { return !!via[i.id]; });
+    aggiungi_('Impieghi', torna.map(function (s) { var o = {}; JSON.parse(s).forEach(function (v, k) { o[campi[k]] = v; }); return o; }));
+    x.prima.militari.forEach(function (v) {
+      var m = militareDa_(v[0]);
+      if (m.stato !== v[1] || m.data_uscita !== v[2]) { m.stato = v[1]; m.data_uscita = v[2]; aggiorna_('Militari', m); }
+    });
+    memoria_().remove('ann_' + id);
+    tot += Math.max(Object.keys(via).length, torna.length);
+  });
+  registra_('Annullata l\'ultima operazione sul brogliaccio (' + tot + ' codici)');
+  return tot;
+}
+
+// ---------------------------------------------------------------------------
+// Controlli sugli errori. I conflitti si chiedono PRIMA di salvare (daConfermare), gli altri avvisi arrivano dopo.
+// ---------------------------------------------------------------------------
+function dataCorta_(s) { return s.slice(8) + '/' + s.slice(5, 7); }
+
+/** Problemi nel mettere `codice` nelle caselle indicate (chiavi "militare|data"). ignoraId = elemento che si sta modificando. */
+function conflitti_(codice, chiavi, ignoraId) {
+  var codici = mappa_(leggi_('Codici'), 'codice'), nuovo = codici[codice], out = [];
+  if (!nuovo || codice === 'NOTA') return out;
+  var servizio = nuovo.categoria === 'SER', assente = !vero_(nuovo.presente_in_sede), smonto = vero_(nuovo.rc_dopo);
+  if (!servizio && !assente) return out;
+  var mie = {}, serve = {}, celle = {}, mil = mappa_(leggi_('Militari'), 'id');
+  chiavi.forEach(function (k) { mie[k] = serve[k] = true; });
+  if (smonto) chiavi.forEach(function (k) { var p = k.split('|'); serve[p[0] + '|' + aggiungiGiorni_(p[1], 1)] = true; });
+  leggi_('Impieghi').forEach(function (i) {
+    var k = i.militare_id + '|' + i.data;
+    if (serve[k] && codici[i.codice] && i.codice !== 'NOTA' && i.id !== ignoraId) (celle[k] = celle[k] || []).push(i);
+  });
+  chiavi.forEach(function (k) {
+    var p = k.split('|'), chi = (mil[p[0]] ? mil[p[0]].cognome : '?') + ' ' + dataCorta_(p[1]);
+    var nomi = function (l) { return l.map(function (i) { return i.codice + (i.localita ? ' ' + i.localita : ''); }).join(' + '); };
+    var contro = (celle[k] || []).filter(function (i) {
+      if (i.codice === codice) return false;
+      return servizio ? !vero_(codici[i.codice].presente_in_sede) : codici[i.codice].categoria === 'SER';
+    });
+    if (contro.length) out.push(chi + ': ha gia\' ' + nomi(contro));
+    var domani = p[0] + '|' + aggiungiGiorni_(p[1], 1);
+    if (!smonto || mie[domani]) return;
+    var persi = (celle[domani] || []).filter(function (i) { return i.codice !== 'RC'; });
+    if (persi.length) out.push(chi + ': il giorno dopo ha ' + nomi(persi) + ', che verrebbe sostituito dallo smonto (RC)');
+  });
+  return out;
+}
+
+/** Dopo il salvataggio: residui andati sotto zero e giorni feriali con troppi pochi presenti. */
+function avvisiDopo_(codiciMessi, chiavi) {
+  var codici = mappa_(leggi_('Codici'), 'codice'), out = [], militari = mappa_(leggi_('Militari'), 'id'), cont = {};
+  codiciMessi.forEach(function (c) { if (codici[c] && codici[c].contatore) cont[codici[c].contatore] = true; });
+  var anni = {}, date = {};
+  chiavi.forEach(function (k) { var p = k.split('|'); anni[p[0] + '|' + p[1].slice(0, 4)] = true; date[p[1]] = true; });
+  Object.keys(cont).forEach(function (nome) {
+    var dati = datiContatore_(nome);
+    Object.keys(anni).forEach(function (k) {
+      var p = k.split('|'), a = Number(p[1]);
+      // chi non ha ancora nessuna spettanza inserita risulterebbe sempre sotto zero: non lo segnalo
+      if (!dati.anni.some(function (x) { return x <= a && dati.spettanze[p[0] + '|' + x]; })) return;
+      var x = fifo_(dati, p[0], a).perAnno[a];
+      if (x.residuo < 0) out.push(militari[p[0]].cognome + ': ' + nome + ' ' + a + ' sotto zero (' + x.residuo + (dati.contatore.unita === 'ORE' ? ' ore' : ' giorni')
+        + (x.spettante === null ? ', spettanza ' + a + ' non ancora inserita' : '') + ')');
+    });
+  });
+  var tolgono = codiciMessi.some(function (c) { return codici[c] && (!vero_(codici[c].presente_in_sede) || vero_(codici[c].rc_dopo)); });
+  if (tolgono) {
+    if (codiciMessi.some(function (c) { return codici[c] && vero_(codici[c].rc_dopo); })) Object.keys(date).forEach(function (g) { date[aggiungiGiorni_(g, 1)] = true; });
+    var pochi = sottoSoglia_(Object.keys(date).sort());
+    if (pochi.length) out.push('Presenti sotto la soglia di ' + sogliaPresenti_() + ': ' + inBreve_(pochi.map(function (x) { return dataCorta_(x.data) + ' (' + x.presenti + ')'; }), 5, ', '));
+  }
+  return out;
+}
+
+function inBreve_(l, max, sep) { return l.slice(0, max).join(sep) + (l.length > max ? sep + 'e altri ' + (l.length - max) : ''); }
+
+/** Minimo di presenti in sede nei giorni feriali (Configurazione > Controlli); 0 = controllo spento. */
+function sogliaPresenti_() { return numero_(impostazioni_().soglia_presenti) || 0; }
+
+/** Tra le date indicate, i giorni feriali con meno presenti della soglia. */
+function sottoSoglia_(date) {
+  var soglia = sogliaPresenti_();
+  date = date.filter(function (g) { return !festivo_(g); });
+  if (!soglia || !date.length) return [];
+  var codici = mappa_(leggi_('Codici'), 'codice'), via = {};
+  impieghiPeriodo_(date[0], date[date.length - 1]).forEach(function (i) {
+    if (codici[i.codice] && !vero_(codici[i.codice].presente_in_sede)) via[i.militare_id + '|' + i.data] = true;
+  });
+  return date.map(function (g) {
+    return { data: g, presenti: leggi_('Militari').filter(function (m) { return inForza_(m, g) && !via[m.id + '|' + g]; }).length };
+  }).filter(function (x) { return x.presenti < soglia; });
+}
+
+function controlliSalva_(d) {
+  var v = String(d.soglia_presenti === undefined ? '' : d.soglia_presenti).trim(), n = numero_(v);
+  if (v && (n === null || n < 0 || n > 999 || n !== Math.floor(n))) throw new Error('La soglia deve essere un numero intero');
+  salvaImpostazioni_({ soglia_presenti: n ? n : '' });
+  registra_('Controlli: soglia dei presenti ' + (n ? n : 'spenta'));
+}
+
+/** Azione "cellaSalva" (dettaglio della casella): chiede conferma dei conflitti, poi salva. */
+function cellaSalvaControllata_(d, utente) {
+  if (!dataValida_(d.data)) throw new Error('Data non valida');
+  var k = String(d.militare_id) + '|' + d.data, cod = mappa_(leggi_('Codici'), 'codice')[d.codice];
+  if (cod && !d.conferma) {
+    verificaGiorno_(cod, d.data); verificaRcFest_(d.codice, [k]);
+    var no = conflitti_(d.codice, [k], d.id);
+    if (no.length) return { daConfermare: no };
+  }
+  var x = conAnnulla_([{ ids: [String(d.militare_id)], dal: d.data, al: aggiungiGiorni_(d.data, 1) }], utente, function () { return cellaSalva_(d, utente); });
+  return { lista: x.r, annulla: x.annulla, avvisi: avvisiDopo_([d.codice], [k]) };
+}
+
+function cellaEliminaAnnullabile_(d, utente) {
+  if (!dataValida_(d.data)) throw new Error('Data non valida');
+  var x = conAnnulla_([{ ids: [String(d.militare_id)], dal: d.data, al: aggiungiGiorni_(d.data, 1) }], utente, function () { return cellaElimina_(d); });
+  return { lista: x.r, annulla: x.annulla };
+}
+
+/** Azione "periodo": chiede conferma dei conflitti, poi inserisce. */
+function periodoControllato_(d, utente) {
+  var p = preparaPeriodo_(d), chiavi = Object.keys(p.chiavi);
+  if (!d.conferma) {
+    var no = conflitti_(d.codice, chiavi);
+    if (no.length) return { daConfermare: no.slice(0, 8), altri: Math.max(0, no.length - 8) };
+  }
+  var al = codicePerdeForza_(d.codice) ? d.dal : d.al;
+  var x = conAnnulla_([{ ids: d.militari.map(String), dal: d.dal, al: aggiungiGiorni_(al, 1) }], utente, function () { return periodo_(d, utente); });
+  return { n: x.r, annulla: x.annulla, avvisi: avvisiDopo_([d.codice], chiavi) };
+}
+
+function periodoEliminaAnnullabile_(d, utente) {
   if (!d.militari || !d.militari.length) throw new Error('Scegliere almeno un militare');
-  var militari = d.militari.map(militareDa_);
+  var al = dataValida_(d.al) ? aggiungiGiorni_(d.al, 1) : SEMPRE;
+  var x = conAnnulla_([{ ids: d.militari.map(String), dal: String(d.dal || ''), al: al }], utente, function () { return periodoElimina_(d); });
+  return { n: x.r, annulla: x.annulla };
+}
+
+/** Controlla i dati di un periodo e calcola le caselle interessate (chiavi "militare|data"). */
+function preparaPeriodo_(d) {
+  verificaNonArchiviato_(d.dal); verificaNonArchiviato_(d.al);
+  if (!dataValida_(d.dal)) throw new Error('Data non valida');
+  if (!d.militari || !d.militari.length) throw new Error('Scegliere almeno un militare');
+  var militari = d.militari.map(militareDa_), chiavi = {};
   var cod = mappa_(leggi_('Codici'), 'codice')[d.codice];
   if (!cod) throw new Error('Codice sconosciuto');
+  if (vero_(cod.perde_forza)) { // congedo/trasferimento: vale dal giorno indicato in avanti
+    militari.forEach(function (m) { chiavi[m.id + '|' + d.dal] = true; });
+    return { militari: militari, cod: cod, chiavi: chiavi };
+  }
+  if (!dataValida_(d.al)) throw new Error('Indicare la data finale del periodo');
+  if (d.al < d.dal) throw new Error('Date non valide');
+  if (giorniTra_(d.dal, d.al) > 366) throw new Error('Periodo troppo lungo (massimo un anno)');
   var giorni = [];
   for (var g = d.dal; g <= d.al; g = aggiungiGiorni_(g, 1)) {
     if (!(d.escludiFestivi && festivo_(g)) && giornoAmmesso_(cod.giorni, g)) giorni.push(g);
   }
-  var chiavi = {};
   militari.forEach(function (m) { giorni.forEach(function (g) { if (inForza_(m, g)) chiavi[m.id + '|' + g] = true; }); });
   // con "sostituisci" i servizi dentro il periodo vengono tolti: il giorno dopo non e' piu' uno smonto
   verificaRcFest_(d.codice, Object.keys(chiavi), d.sostituisci ? chiavi : null);
+  return { militari: militari, cod: cod, chiavi: chiavi };
+}
+
+function periodo_(d, utente) {
+  var p = preparaPeriodo_(d), militari = p.militari, cod = p.cod, chiavi = p.chiavi;
+  if (vero_(cod.perde_forza)) {
+    militari.forEach(function (m) {
+      cellaSalva_({ militare_id: m.id, data: d.dal, codice: d.codice, localita: d.localita, note: d.note || '', sostituisci: true }, utente);
+    });
+    return militari.length;
+  }
   eliminaImpieghi_(function (i) {
     return chiavi[i.militare_id + '|' + i.data] && (d.sostituisci || i.codice === d.codice);
   });
@@ -1113,6 +1350,8 @@ function movimentoElimina_(d) {
 // ---------------------------------------------------------------------------
 // Scadenze
 // ---------------------------------------------------------------------------
+var TIPO_CMD = 'Documento militare (CMD)', PREAVVISO_CMD = 90; // giorni
+
 function statoScadenze_(oggi) {
   var tipi = ordina_(leggi_('TipiScadenza'), 'ordine');
   var tipiMap = mappa_(tipi, 'nome');
@@ -1124,27 +1363,37 @@ function statoScadenze_(oggi) {
     var cur = ultime[k];
     if (!cur || (s.data_scadenza || s.data_esecuzione) > (cur.data_scadenza || cur.data_esecuzione)) ultime[k] = s;
   });
-  var scadute = [], inScadenza = [], mancanti = [];
+  var scadute = [], inScadenza = [], mancanti = [], tutte = [], cmd = {};
+  var smista = function (stato, voce) {
+    tutte.push(voce);
+    if (stato === 'scaduta') scadute.push(voce);
+    if (stato === 'in_scadenza') inScadenza.push(voce);
+  };
+  // il CMD sta nell'anagrafica, ma scade come tutto il resto
+  militari.forEach(function (m) {
+    if (!dataValida_(m.cmd_scadenza)) return;
+    cmd[m.id] = statoScadenza_(m.cmd_scadenza, PREAVVISO_CMD, oggi);
+    smista(cmd[m.id], { id: '', militare: nomeMil_(m), militare_id: m.id, tipo: TIPO_CMD, data_scadenza: m.cmd_scadenza });
+  });
   Object.keys(ultime).forEach(function (k) {
     var s = ultime[k], m = mil[s.militare_id];
     if (!m) return;
     s.stato = statoScadenza_(s.data_scadenza, tipiMap[s.tipo] ? tipiMap[s.tipo].preavviso_giorni : 30, oggi);
     var voce = { id: s.id, militare: nomeMil_(m), militare_id: m.id, tipo: s.tipo, data_scadenza: s.data_scadenza };
-    if (s.stato === 'scaduta') scadute.push(voce);
-    if (s.stato === 'in_scadenza') inScadenza.push(voce);
+    smista(s.stato, voce);
   });
   tipi.forEach(function (t) {
     if (!vero_(t.obbligatoria)) return;
     militari.forEach(function (m) { if (!ultime[m.id + '|' + t.nome]) mancanti.push({ militare: nomeMil_(m), tipo: t.nome }); });
   });
   var perData = function (a, b) { return a.data_scadenza.localeCompare(b.data_scadenza); };
-  return { tipi: tipi, militari: militari, ultime: ultime, scadute: scadute.sort(perData),
+  return { tipi: tipi, militari: militari, ultime: ultime, cmd: cmd, tutte: tutte, scadute: scadute.sort(perData),
     inScadenza: inScadenza.sort(perData), mancanti: mancanti };
 }
 
 function scadenze_(d) {
   var s = statoScadenze_(d.oggi);
-  return { tipi: s.tipi, militari: s.militari, ultime: s.ultime };
+  return { tipi: s.tipi, militari: s.militari, ultime: s.ultime, cmd: s.cmd };
 }
 
 function scadenzaSalva_(d) {
@@ -1322,12 +1571,13 @@ var AZIONI = {
   situazione: { ruolo: 'Consultazione', fn: situazione_ },
   ruolino: { ruolo: 'Consultazione', fn: ruolino_ },
   cella: { ruolo: 'Consultazione', fn: function (d) { return impieghiCella_(d.militare_id, d.data); } },
-  cellaSalva: { ruolo: 'Operatore', fn: cellaSalva_ },
-  cellaElimina: { ruolo: 'Operatore', fn: cellaElimina_ },
+  cellaSalva: { ruolo: 'Operatore', fn: cellaSalvaControllata_ },
+  cellaElimina: { ruolo: 'Operatore', fn: cellaEliminaAnnullabile_ },
   celleSalva: { ruolo: 'Operatore', fn: celleSalva_ },
-  celleRipristina: { ruolo: 'Operatore', fn: celleRipristina_ },
-  periodo: { ruolo: 'Operatore', fn: periodo_ },
-  periodoElimina: { ruolo: 'Operatore', fn: periodoElimina_ },
+  annulla: { ruolo: 'Operatore', fn: annulla_ },
+  controlliSalva: { ruolo: 'Amministratore', fn: controlliSalva_ },
+  periodo: { ruolo: 'Operatore', fn: periodoControllato_ },
+  periodoElimina: { ruolo: 'Operatore', fn: periodoEliminaAnnullabile_ },
   servizi: { ruolo: 'Consultazione', fn: servizi_ },
   copiaSpettanze: { ruolo: 'Operatore', fn: copiaSpettanze_ },
   archiviaAnno: { ruolo: 'Amministratore', fn: archiviaAnno_ },

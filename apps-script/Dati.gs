@@ -164,6 +164,27 @@ function daMemoria_(nome) {
   }
 }
 
+/** Testo lungo nella memoria temporanea, compresso e diviso in pezzi. Restituisce false se non ci sta. */
+function memoriaGrande_(chiave, testo, secondi) {
+  try {
+    var b = Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(testo, 'application/json')).getBytes()), n = Math.ceil(b.length / PEZZO), pezzi = {};
+    if (n > 20) return false;
+    for (var i = 0; i < n; i++) pezzi[chiave + '_' + i] = b.slice(i * PEZZO, (i + 1) * PEZZO);
+    memoria_().putAll(pezzi, secondi);
+    memoria_().put(chiave, String(n), secondi);
+    return true;
+  } catch (e) { return false; }
+}
+
+function leggiMemoriaGrande_(chiave) {
+  var n = Number(memoria_().get(chiave) || 0), chiavi = [];
+  if (!n) return null;
+  for (var i = 0; i < n; i++) chiavi.push(chiave + '_' + i);
+  var pezzi = memoria_().getAll(chiavi), b = chiavi.map(function (k) { return pezzi[k] || ''; });
+  if (b.some(function (x) { return !x; })) return null;
+  return Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(b.join('')), 'application/x-gzip')).getDataAsString();
+}
+
 function valoreTesto_(v) {
   if (v instanceof Date) {
     return Utilities.formatDate(v, Session.getScriptTimeZone() || 'Europe/Rome', 'yyyy-MM-dd');

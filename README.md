@@ -13,4 +13,4 @@ Web app su **Google Apps Script** per il ruolino del personale. I dati stanno in
 
 Il codice e la guida di installazione sono nella cartella [`apps-script/`](apps-script/LEGGIMI.md).
 
-Prove della logica: `node --test apps-script/test/logica.test.js`.
+Prove della logica: `node --test apps-script/test/*.test.js`.
